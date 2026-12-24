@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>데스크탑 모던 달력 & 시계</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Pretendard 폰트 (오프라인 시 시스템 폰트로 자동 폴백) -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+
+        /* 글래스모피즘 유틸리티 */
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        .dark .glass {
+            background: rgba(17, 24, 39, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* 글자 크기 조절 변수 */
+        body[data-font-size="normal"] {
+            --day-size: 1.5rem;
+            --lunar-size: 0.78rem;
+            --holiday-size: 0.75rem;
+            --clock-size: 1.5rem;
+        }
+        body[data-font-size="large"] {
+            --day-size: 2.1rem;
+            --lunar-size: 0.88rem;
+            --holiday-size: 0.82rem;
+            --clock-size: 1.75rem;
+        }
+        body[data-font-size="xlarge"] {
+            --day-size: 2.75rem;
+            --lunar-size: 0.98rem;
+            --holiday-size: 0.9rem;
+            --clock-size: 2.0rem;
+        }
+
+        .day-num {
+            font-size: var(--day-size);
+            line-height: 1.1;
+            transition: font-size 0.2s ease;
+        }
+        .lunar-text {
+            font-size: var(--lunar-size);
+            transition: font-size 0.2s ease;
+        }
+        .holiday-text {
+            font-size: var(--holiday-size);
+            transition: font-size 0.2s ease;
+        }
+        .clock-text {
+            font-size: var(--clock-size);
+            font-variant-numeric: tabular-nums;
+            transition: font-size 0.2s ease;
+        }
+
+        /* =========================================================
+           고급 디지털 시계 5종 테마 스타일
+           ========================================================= */
+        .hero-clock-digits {
+            font-size: clamp(3rem, 11vw, 9rem);
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #heroClockCard .text-xs {
+            font-size: clamp(0.9rem, 2.6vw, 1.6rem);
+            line-height: 1.4;
+        }
+
+        /* 1. 글래스 모던 (Glass Modern) */
+        .clock-theme-glass {
+            background: linear-gradient(135deg, rgba(255,255,255,0.82), rgba(241,245,249,0.65));
+            border: 1px solid rgba(255,255,255,0.8);
+            box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+            backdrop-filter: blur(20px);
+        }
+        .dark .clock-theme-glass {
+            background: linear-gradient(135deg, rgba(30,41,59,0.82), rgba(15,23,42,0.72));
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+        }
+
+        /* 2. 클래식 플립 (Luxury Flip) */
+        .clock-theme-flip {
+            background: linear-gradient(180deg, rgba(226,232,240,0.8), rgba(203,213,225,0.7));
+            border: 1px solid rgba(148,163,184,0.35);
+            box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.15);
+        }
+        .dark .clock-theme-flip {
+            background: linear-gradient(180deg, rgba(15,23,42,0.92), rgba(2,6,23,0.95));
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.7);
+        }
+        .flip-tile {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 1.55em;
+            padding: 0.12em 0.18em;
+            border-radius: 0.22em;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 50%, #1e293b 100%);
+            color: #f8fafc;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.18);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .flip-tile::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 2px;
+            background: rgba(0,0,0,0.65);
+            box-shadow: 0 1px 0 rgba(255,255,255,0.08);
+        }
+        .flip-tile.flip-sec {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #334155 100%);
+            color: #fbbf24;
+        }
+
+        /* 3. 로열 골드 (Royal Gold) */
+        .clock-theme-gold {
+            background: linear-gradient(135deg, #fffaf0 0%, #f5e6c8 100%);
+            border: 1px solid rgba(180, 134, 48, 0.45);
+            box-shadow: 0 20px 40px -15px rgba(146, 102, 24, 0.2), inset 0 0 0 1px rgba(255,255,255,0.6);
+        }
+        .dark .clock-theme-gold {
+            background: linear-gradient(135deg, #17130e 0%, #0b0907 100%);
+            border: 1px solid rgba(212, 175, 55, 0.42);
+            box-shadow: 0 22px 45px -15px rgba(0, 0, 0, 0.75), inset 0 0 30px rgba(212, 175, 55, 0.06);
+        }
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #7c5812 0%, #b8892a 45%, #8f6517 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-family: Georgia, 'Times New Roman', serif;
+        }
+        .dark .gold-gradient-text {
+            background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 45%, #aa7c11 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-family: Georgia, 'Times New Roman', serif;
+        }
+
+        /* 4. 미니멀 스위스 (Swiss Editorial) */
+        .clock-theme-swiss {
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(15, 23, 42, 0.14);
+            box-shadow: 0 18px 36px -18px rgba(15, 23, 42, 0.18);
+        }
+        .dark .clock-theme-swiss {
+            background: rgba(9, 13, 22, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.65);
+        }
+
+        /* 5. 오션 네온 (Luminous Aurora) */
+        .clock-theme-aurora {
+            position: relative;
+            background: linear-gradient(135deg, rgba(224,242,254,0.9), rgba(207,250,254,0.75));
+            border: 1px solid rgba(14, 165, 233, 0.35);
+            box-shadow: 0 20px 45px -15px rgba(14, 165, 233, 0.25);
+            overflow: hidden;
+        }
+        .dark .clock-theme-aurora {
+            background: linear-gradient(135deg, rgba(7, 22, 40, 0.92), rgba(8, 33, 52, 0.88));
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            box-shadow: 0 20px 50px -15px rgba(14, 165, 233, 0.35), inset 0 0 35px rgba(56, 189, 248, 0.08);
+        }
+        .aurora-glow {
+            position: absolute;
+            width: 240px;
+            height: 240px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(56,189,248,0.28) 0%, rgba(99,102,241,0.12) 45%, transparent 72%);
+            filter: blur(22px);
+            pointer-events: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* 6. 다크 크로노그래프 (Luxury Chronograph) */
+        .clock-theme-chrono {
+            background: linear-gradient(145deg, #111827 0%, #030712 100%);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+        .chrono-ring {
+            box-shadow: 0 0 0 1px rgba(255,255,255,0.08), inset 0 0 18px rgba(0,0,0,0.65);
+        }
+
+        /* 7. 레트로 닉시 튜브 (Nixie Tube) */
+        .clock-theme-nixie {
+            background: linear-gradient(180deg, #1c120d 0%, #0d0806 100%);
+            border: 1px solid rgba(251, 146, 60, 0.38);
+            box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.8), inset 0 0 36px rgba(249, 115, 22, 0.08);
+        }
+        .nixie-digit {
+            color: #ffedd5;
+            text-shadow: 0 0 8px #fb923c, 0 0 18px #ea580c, 0 0 32px rgba(234, 88, 12, 0.65);
+            background: radial-gradient(circle at 50% 35%, rgba(251,146,60,0.16), rgba(0,0,0,0.55) 75%);
+            border: 1px solid rgba(251, 146, 60, 0.28);
+            border-radius: 0.26em;
+            padding: 0.1em 0.18em;
+            min-width: 1.55em;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 8. 에메랄드 글로우 (Emerald Luxury) */
+        .clock-theme-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border: 1px solid rgba(16, 185, 129, 0.38);
+            box-shadow: 0 20px 42px -15px rgba(5, 150, 105, 0.22);
+        }
+        .dark .clock-theme-emerald {
+            background: linear-gradient(135deg, #022c22 0%, #064e3b 55%, #022c22 100%);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            box-shadow: 0 22px 48px -14px rgba(0, 0, 0, 0.72), inset 0 0 30px rgba(16, 185, 129, 0.12);
+        }
+        .emerald-text {
+            background: linear-gradient(135deg, #047857 0%, #10b981 50%, #065f46 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .dark .emerald-text {
+            background: linear-gradient(135deg, #a7f3d0 0%, #34d399 50%, #10b981 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        /* 배경 은은한 그라데이션 */
+        body {
+            background: linear-gradient(135deg, #e0e7ff 0%, #f3f4f6 50%, #e0f2fe 100%);
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        .dark body {
+            background: linear-gradient(135deg, #0f172a 0%, #111827 50%, #0b1120 100%);
+        }
+
+        /* 미니멀/전체화면 모드 시 헤더 여백 축소 */
+        body.minimal-mode .hide-in-minimal {
+            display: none !important;
+        }
+    </style>
+</head>
+<body data-font-size="large" class="min-h-screen text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center p-2 sm:p-4 md:p-6 select-none overflow-x-hidden">
+
+    <!-- 메인 컨테이너 -->
+    <div id="appContainer" class="w-full max-w-6xl glass rounded-3xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300" style="min-height: calc(100vh - 3rem);">
+        
+        <!-- 상단 헤더: 연월 표시, 네비게이션, 실시간 시계, 유틸리티 버튼 -->
+        <header class="px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-200/60 dark:border-slate-700/50 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            
+            <!-- 좌측: 연/월 타이틀 & 이동 컨트롤 -->
+            <div class="flex items-center justify-between lg:justify-start gap-3 sm:gap-5">
+                <div class="flex items-baseline gap-2.5 relative">
+                    <h1 id="currentYearMonth" class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-baseline gap-1.5">
+                        <button type="button" id="yearSelectBtn" title="클릭하여 연도 변경" class="inline-flex items-center gap-1 px-2 py-0.5 -ml-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800/80 transition cursor-pointer">
+                            <span id="currentYearText">2026</span><span>년</span>
+                            <svg class="w-4 h-4 sm:w-5 sm:h-5 opacity-60 self-center" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <span id="currentMonthText">12월</span>
+                    </h1>
+                    <!-- 연도 선택 드롭다운 패널 -->
+                    <div id="yearDropdown" class="hidden absolute top-full left-0 mt-2 w-60 p-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl z-40">
+                        <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/70 dark:border-slate-800">
+                            <button type="button" id="yearDecadePrevBtn" title="이전 10년" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                            </button>
+                            <span id="yearRangeLabel" class="text-xs font-bold text-slate-700 dark:text-slate-200">2020 - 2031</span>
+                            <button type="button" id="yearDecadeNextBtn" title="다음 10년" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                            </button>
+                        </div>
+                        <div id="yearGrid" class="grid grid-cols-3 gap-1.5">
+                            <!-- JS로 연도 버튼 렌더링 -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-1.5 bg-slate-200/60 dark:bg-slate-800/80 p-1 rounded-2xl">
+                    <button id="prevMonthBtn" title="이전 달" class="p-2 rounded-xl hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition shadow-sm hover:shadow active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <button id="todayBtn" class="px-3.5 py-1.5 text-sm font-bold rounded-xl bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm hover:bg-blue-50 dark:hover:bg-slate-600 transition active:scale-95">
+                        오늘
+                    </button>
+                    <button id="nextMonthBtn" title="다음 달" class="p-2 rounded-xl hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition shadow-sm hover:shadow active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 우측: 설정 도구 -->
+            <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-4">
+                <!-- 도구 버튼 그룹 -->
+                <div class="flex items-center gap-1.5 relative">
+                    <!-- 설정 드롭다운 버튼 -->
+                    <div class="relative">
+                        <button id="settingsBtn" title="설정 메뉴" class="flex items-center gap-1.5 px-3 py-2.5 rounded-2xl bg-slate-200/60 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold transition active:scale-95">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            <span class="hidden sm:inline">설정</span>
+                        </button>
+
+                        <!-- 설정 드롭다운 패널 -->
+                        <div id="settingsMenu" class="hidden absolute right-0 mt-2 w-64 sm:w-72 p-4 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 shadow-2xl z-40 flex flex-col gap-3.5">
+                            <div class="flex items-center justify-between pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                                <span class="text-sm font-bold text-slate-900 dark:text-white">화면 설정</span>
+                                <button id="closeSettingsBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            </div>
+
+                            <!-- 글자 크기 콤보박스 -->
+                            <div class="flex flex-col gap-1.5">
+                                <label for="fontSizeSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">달력 글자 크기</label>
+                                <select id="fontSizeSelect" class="w-full px-3 py-2 text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                                    <option value="normal">보통</option>
+                                    <option value="large">크게</option>
+                                    <option value="xlarge">아주 크게</option>
+                                </select>
+                            </div>
+
+                            <!-- 시계 디자인 콤보박스 -->
+                            <div class="flex flex-col gap-1.5">
+                                <label for="clockThemeSelect" class="text-xs font-bold text-slate-600 dark:text-slate-300">시계 디자인</label>
+                                <select id="clockThemeSelect" class="w-full px-3 py-2 text-sm font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                                    <option value="glass">글래스 모던</option>
+                                    <option value="flip">클래식 플립</option>
+                                    <option value="gold">로열 골드</option>
+                                    <option value="swiss">미니멀 스위스</option>
+                                    <option value="aurora">오션 네온</option>
+                                    <option value="chrono">다크 크로노그래프</option>
+                                    <option value="nixie">레트로 닉시 튜브</option>
+                                    <option value="emerald">에메랄드 글로우</option>
+                                </select>
+                            </div>
+
+                            <!-- 12H/24H & 초 표시 토글 -->
+                            <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">시계 표시 옵션</span>
+                                <div class="grid grid-cols-2 gap-1.5">
+                                    <button type="button" id="toggleHourFormatBtn" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition active:scale-95">
+                                        24H
+                                    </button>
+                                    <button type="button" id="toggleSecondsBtn" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition active:scale-95">
+                                        초 표시 ON
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 위젯으로 만들기 (PC / 스마트폰) -->
+                            <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">위젯 / 앱으로 설치</span>
+                                <button type="button" id="pcWidgetBtn" class="w-full flex items-center justify-between px-3 py-2 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-200/80 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition active:scale-95">
+                                    <span>PC 위젯으로 만들기</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                                </button>
+                                <button type="button" id="mobileWidgetBtn" class="w-full flex items-center justify-between px-3 py-2 text-xs font-bold rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition active:scale-95">
+                                    <span>스마트폰 위젯으로 만들기</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 다크/라이트 모드 토글 -->
+                    <button id="themeToggleBtn" title="다크/라이트 모드 전환" class="p-2.5 rounded-2xl bg-slate-200/60 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 transition active:scale-95">
+                        <!-- 해 아이콘 (다크모드일 때 표시) -->
+                        <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <!-- 달 아이콘 (라이트모드일 때 표시) -->
+                        <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+
+                    <!-- 전체화면 토글 -->
+                    <button id="fullscreenBtn" title="전체화면 전환" class="p-2.5 rounded-2xl bg-slate-200/60 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 대형 프리미엄 시계 섹션 -->
+        <section class="px-4 py-4 sm:px-7 sm:py-5 border-b border-slate-200/60 dark:border-slate-700/50 bg-slate-50/40 dark:bg-slate-900/20 flex flex-col">
+            <!-- 시계 메인 카드 (선택한 디자인이 적용됨) -->
+            <div id="heroClockCard" class="w-full rounded-3xl px-5 py-5 sm:px-8 sm:py-6 flex flex-col items-center justify-center transition-all duration-300 clock-theme-glass">
+                <!-- JS가 5종 테마에 맞춰 동적으로 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 요일 헤더 -->
+        <div class="grid grid-cols-7 border-b border-slate-200/60 dark:border-slate-700/50 bg-slate-100/40 dark:bg-slate-800/30">
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400">일</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">월</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">화</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">수</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">목</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300">금</div>
+            <div class="py-3 text-center text-sm sm:text-base font-bold text-blue-600 dark:text-blue-400">토</div>
+        </div>
+
+        <!-- 달력 날짜 그리드 -->
+        <main id="calendarGrid" class="flex-1 grid grid-cols-7 auto-rows-fr bg-slate-200/40 dark:bg-slate-700/30 gap-px">
+            <!-- JS로 동적 생성 -->
+        </main>
+
+        <!-- 하단 푸터 -->
+        <footer class="px-6 py-2.5 border-t border-slate-200/60 dark:border-slate-700/50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-100/30 dark:bg-slate-900/30">
+            <div class="flex items-center gap-3">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span>일요일/공휴일</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-500"></span>토요일</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>일정 메모 있음</span>
+            </div>
+            <div class="font-medium tracking-wide">© 2n5.kr</div>
+        </footer>
+    </div>
+
+    <!-- 일정/메모 모달 -->
+    <div id="memoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 transition-opacity">
+        <div class="w-full max-w-xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col transform transition-all">
+            <!-- 모달 헤더 -->
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                    <h2 id="modalDateTitle" class="text-xl font-bold text-slate-900 dark:text-white">2026년 12월 17일</h2>
+                    <p id="modalLunarSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">음력 11.9</p>
+                </div>
+                <button id="closeModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- 공휴일 정보 배지 (있을 경우 표시) -->
+            <div id="modalHolidayBadge" class="hidden mx-6 mt-4 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 text-sm font-semibold">
+            </div>
+
+            <!-- 상세 날씨 정보 패널 -->
+            <div class="overflow-y-auto flex-1">
+            <div id="modalWeatherSection" class="mx-6 mt-4 p-4 rounded-2xl bg-sky-50/80 dark:bg-slate-800/70 border border-sky-200/70 dark:border-slate-700/80">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span id="modalWeatherIcon" class="text-2xl leading-none">⏳</span>
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white" id="modalWeatherTitle">날씨 정보 불러오는 중...</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400" id="modalWeatherLocation">거창읍 기준</div>
+                        </div>
+                    </div>
+                    <div id="modalWeatherTempRange" class="text-base font-extrabold text-sky-700 dark:text-sky-300">--° / --°</div>
+                </div>
+                <div id="modalWeatherDetails" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    <!-- JS로 상세 날씨 항목 렌더링 -->
+                </div>
+
+                <!-- 24시간 오전/오후 상세 날씨 탭 -->
+                <div id="hourlyWeatherWrap" class="hidden mt-3.5 pt-3 border-t border-sky-200/70 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">24시간 상세 예보</span>
+                        <div class="inline-flex p-0.5 rounded-xl bg-sky-200/60 dark:bg-slate-900/70">
+                            <button type="button" id="hourlyAmBtn" class="px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm transition">
+                                오전 (00~11시)
+                            </button>
+                            <button type="button" id="hourlyPmBtn" class="px-3 py-1 text-xs font-bold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+                                오후 (12~23시)
+                            </button>
+                        </div>
+                    </div>
+                    <div id="hourlyWeatherList" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+                        <!-- JS로 시간대별 카드 렌더링 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 모달 본문: 메모 입력창 -->
+            <div class="p-6">
+                <label for="memoTextarea" class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">일정 및 메모</label>
+                <textarea id="memoTextarea" rows="4" placeholder="이 날짜의 간단한 일정이나 메모를 입력하세요..." 
+                    class="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none transition"></textarea>
+                <p class="text-[11px] text-slate-400 mt-2">모든 메모는 이 브라우저(localStorage)에만 안전하게 저장됩니다.</p>
+            </div>
+            </div>
+
+            <!-- 모달 하단 버튼 -->
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <button id="deleteMemoBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition">
+                    삭제
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="cancelMemoBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">
+                        취소
+                    </button>
+                    <button id="saveMemoBtn" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 transition active:scale-95">
+                        저장
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 위젯 / 앱 설치 안내 모달 -->
+    <div id="widgetGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4 transition-opacity">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="widgetGuideTitle" class="text-lg font-bold text-slate-900 dark:text-white">위젯으로 만들기</h3>
+                <button id="closeWidgetGuideBtn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="widgetGuideBody" class="p-6 text-sm text-slate-700 dark:text-slate-300 space-y-3 leading-relaxed">
+                <!-- JS로 PC / 모바일 안내 내용 삽입 -->
+            </div>
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+                <button id="copyWidgetUrlBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300/80 dark:hover:bg-slate-600 transition">
+                    주소 복사
+                </button>
+                <button id="launchPopupWidgetBtn" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+                    미니 위젯 창 열기
+                </button>
+                <button id="confirmWidgetGuideBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 transition">
+                    확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 대한민국 주요 공휴일 및 대체공휴일 데이터 (2025 ~ 2028)
+         * 형식: 'YYYY-MM-DD': '공휴일 명칭'
+         */
+        const KOREAN_HOLIDAYS = {
+            // 2025년
+            '2025-01-01': '신정',
+            '2025-01-28': '설날 연휴',
+            '2025-01-29': '설날',
+            '2025-01-30': '설날 연휴',
+            '2025-03-01': '삼일절',
+            '2025-03-03': '대체공휴일(삼일절)',
+            '2025-05-05': '어린이날·부처님오신날',
+            '2025-05-06': '대체공휴일',
+            '2025-06-06': '현충일',
+            '2025-08-15': '광복절',
+            '2025-10-03': '개천절',
+            '2025-10-05': '추석 연휴',
+            '2025-10-06': '추석',
+            '2025-10-07': '추석 연휴',
+            '2025-10-08': '대체공휴일(추석)',
+            '2025-10-09': '한글날',
+            '2025-12-25': '성탄절',
+
+            // 2026년
+            '2026-01-01': '신정',
+            '2026-02-16': '설날 연휴',
+            '2026-02-17': '설날',
+            '2026-02-18': '설날 연휴',
+            '2026-03-01': '삼일절',
+            '2026-03-02': '대체공휴일(삼일절)',
+            '2026-05-05': '어린이날',
+            '2026-05-24': '부처님오신날',
+            '2026-05-25': '대체공휴일(부처님오신날)',
+            '2026-06-03': '지방선거일',
+            '2026-06-06': '현충일',
+            '2026-08-15': '광복절',
+            '2026-08-17': '대체공휴일(광복절)',
+            '2026-09-24': '추석 연휴',
+            '2026-09-25': '추석',
+            '2026-09-26': '추석 연휴',
+            '2026-10-03': '개천절',
+            '2026-10-05': '대체공휴일(개천절)',
+            '2026-10-09': '한글날',
+            '2026-12-25': '성탄절',
+
+            // 2027년
+            '2027-01-01': '신정',
+            '2027-02-06': '설날 연휴',
+            '2027-02-07': '설날',
+            '2027-02-08': '설날 연휴',
+            '2027-02-09': '대체공휴일(설날)',
+            '2027-03-01': '삼일절',
+            '2027-05-05': '어린이날',
+            '2027-05-13': '부처님오신날',
+            '2027-06-06': '현충일',
+            '2027-08-15': '광복절',
+            '2027-08-16': '대체공휴일(광복절)',
+            '2027-09-14': '추석 연휴',
+            '2027-09-15': '추석',
+            '2027-09-16': '추석 연휴',
+            '2027-10-03': '개천절',
+            '2027-10-04': '대체공휴일(개천절)',
+            '2027-10-09': '한글날',
+            '2027-10-11': '대체공휴일(한글날)',
+            '2027-12-25': '성탄절',
+            '2027-12-27': '대체공휴일(성탄절)',
+
+            // 2028년
+            '2028-01-01': '신정',
+            '2028-01-26': '설날 연휴',
+            '2028-01-27': '설날',
+            '2028-01-28': '설날 연휴',
+            '2028-03-01': '삼일절',
+            '2028-05-02': '부처님오신날',
+            '2028-05-05': '어린이날',
+            '2028-06-06': '현충일',
+            '2028-08-15': '광복절',
+            '2028-10-02': '추석 연휴',
+            '2028-10-03': '추석·개천절',
+            '2028-10-04': '추석 연휴',
+            '2028-10-05': '대체공휴일',
+            '2028-10-09': '한글날',
+            '2028-12-25': '성탄절'
+        };
+
+        // 고정 양력 공휴일 (데이터가 없는 연도용 폴백)
+        const FIXED_HOLIDAYS = {
+            '01-01': '신정',
+            '03-01': '삼일절',
+            '05-05': '어린이날',
+            '06-06': '현충일',
+            '08-15': '광복절',
+            '10-03': '개천절',
+            '10-09': '한글날',
+            '12-25': '성탄절'
+        };
+
+        // 상태 관리
+        let today = new Date();
+        let viewYear = today.getFullYear();
+        let viewMonth = today.getMonth(); // 0 ~ 11
+        let selectedDateKey = null;
+
+        // DOM 요소 캐싱
+        const currentYearMonthEl = document.getElementById('currentYearMonth');
+        const yearSelectBtn = document.getElementById('yearSelectBtn');
+        const currentYearText = document.getElementById('currentYearText');
+        const currentMonthText = document.getElementById('currentMonthText');
+        const yearDropdown = document.getElementById('yearDropdown');
+        const yearRangeLabel = document.getElementById('yearRangeLabel');
+        const yearGrid = document.getElementById('yearGrid');
+        const yearDecadePrevBtn = document.getElementById('yearDecadePrevBtn');
+        const yearDecadeNextBtn = document.getElementById('yearDecadeNextBtn');
+        let yearPickerStart = Math.floor(viewYear / 12) * 12;
+        const calendarGridEl = document.getElementById('calendarGrid');
+        const heroClockCardEl = document.getElementById('heroClockCard');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsMenu = document.getElementById('settingsMenu');
+        const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+        const fontSizeSelect = document.getElementById('fontSizeSelect');
+        const clockThemeSelect = document.getElementById('clockThemeSelect');
+        const toggleHourFormatBtn = document.getElementById('toggleHourFormatBtn');
+        const toggleSecondsBtn = document.getElementById('toggleSecondsBtn');
+        const memoModal = document.getElementById('memoModal');
+        const modalDateTitle = document.getElementById('modalDateTitle');
+        const modalLunarSubtitle = document.getElementById('modalLunarSubtitle');
+        const modalHolidayBadge = document.getElementById('modalHolidayBadge');
+        const modalWeatherIcon = document.getElementById('modalWeatherIcon');
+        const modalWeatherTitle = document.getElementById('modalWeatherTitle');
+        const modalWeatherLocation = document.getElementById('modalWeatherLocation');
+        const modalWeatherTempRange = document.getElementById('modalWeatherTempRange');
+        const modalWeatherDetails = document.getElementById('modalWeatherDetails');
+        const hourlyWeatherWrap = document.getElementById('hourlyWeatherWrap');
+        const hourlyAmBtn = document.getElementById('hourlyAmBtn');
+        const hourlyPmBtn = document.getElementById('hourlyPmBtn');
+        const hourlyWeatherList = document.getElementById('hourlyWeatherList');
+        const memoTextarea = document.getElementById('memoTextarea');
+
+        // 날씨 데이터 상태 (기본 위치: 경남 거창군 거창읍)
+        let weatherLocation = {
+            name: '경남 거창군 거창읍',
+            lat: 35.6867,
+            lon: 127.9096
+        };
+        const weatherCache = {}; // 'YYYY-MM-DD': { ... }
+        const hourlyWeatherCache = {}; // 'YYYY-MM-DD': [24개 시간별 객체]
+        let currentHourlyPeriod = 'AM'; // 'AM' | 'PM'
+        const fetchedMonths = new Set(); // 'YYYY-MM'
+        let isWeatherLoading = false;
+
+        /**
+         * 현재 월 기준 날씨 데이터 조회 (Open-Meteo 공개 API - 일별 + 24시간 시간별)
+         */
+        async function fetchWeatherForMonth(year, monthIndex) {
+            const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+            if (fetchedMonths.has(monthKey) || isWeatherLoading) return;
+
+            const startDate = new Date(year, monthIndex, 1);
+            const endDate = new Date(year, monthIndex + 1, 0);
+            const startStr = formatDateKey(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+            const endStr = formatDateKey(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${weatherLocation.lat}&longitude=${weatherLocation.lon}`
+                + `&daily=weathercode,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,precipitation_probability_max,windspeed_10m_max,winddirection_10m_dominant,uv_index_max,sunrise,sunset`
+                + `&hourly=weathercode,temperature_2m,apparent_temperature,precipitation_probability,precipitation,relativehumidity_2m,windspeed_10m`
+                + `&timezone=Asia%2FSeoul&start_date=${startStr}&end_date=${endStr}`;
+
+            try {
+                isWeatherLoading = true;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('날씨 API 응답 오류');
+                const data = await res.json();
+                const d = data.daily;
+                if (d && Array.isArray(d.time)) {
+                    for (let i = 0; i < d.time.length; i++) {
+                        const dateKey = d.time[i];
+                        weatherCache[dateKey] = {
+                            code: d.weathercode?.[i],
+                            tempMax: d.temperature_2m_max?.[i],
+                            tempMin: d.temperature_2m_min?.[i],
+                            feelsMax: d.apparent_temperature_max?.[i],
+                            feelsMin: d.apparent_temperature_min?.[i],
+                            precipSum: d.precipitation_sum?.[i],
+                            precipProb: d.precipitation_probability_max?.[i],
+                            windMax: d.windspeed_10m_max?.[i],
+                            windDir: d.winddirection_10m_dominant?.[i],
+                            uvMax: d.uv_index_max?.[i],
+                            sunrise: d.sunrise?.[i] ? d.sunrise[i].slice(11, 16) : '-',
+                            sunset: d.sunset?.[i] ? d.sunset[i].slice(11, 16) : '-'
+                        };
+                    }
+                }
+                const h = data.hourly;
+                if (h && Array.isArray(h.time)) {
+                    for (let i = 0; i < h.time.length; i++) {
+                        const fullTime = h.time[i]; // 'YYYY-MM-DDTHH:MM'
+                        const dateKey = fullTime.slice(0, 10);
+                        const hour = parseInt(fullTime.slice(11, 13), 10);
+                        if (!hourlyWeatherCache[dateKey]) {
+                            hourlyWeatherCache[dateKey] = [];
+                        }
+                        hourlyWeatherCache[dateKey].push({
+                            hour,
+                            code: h.weathercode?.[i],
+                            temp: h.temperature_2m?.[i],
+                            feels: h.apparent_temperature?.[i],
+                            precipProb: h.precipitation_probability?.[i],
+                            precip: h.precipitation?.[i],
+                            humidity: h.relativehumidity_2m?.[i],
+                            wind: h.windspeed_10m?.[i]
+                        });
+                    }
+                }
+                if (d && Array.isArray(d.time)) {
+                    fetchedMonths.add(monthKey);
+                    renderCalendar();
+                }
+            } catch (e) {
+                console.warn('날씨 데이터를 불러오지 못했습니다:', e);
+            } finally {
+                isWeatherLoading = false;
+            }
+        }
+
+        /**
+         * 24시간 상세 날씨 오전/오후 렌더링
+         */
+        function renderHourlyWeather(dateKey, period) {
+            currentHourlyPeriod = period;
+            const list = hourlyWeatherCache[dateKey];
+            if (!list || list.length === 0) {
+                hourlyWeatherWrap.classList.add('hidden');
+                return;
+            }
+
+            hourlyWeatherWrap.classList.remove('hidden');
+
+            // 탭 버튼 활성 스타일 업데이트
+            if (period === 'AM') {
+                hourlyAmBtn.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm transition';
+                hourlyPmBtn.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            } else {
+                hourlyPmBtn.className = 'px-3 py-1 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm transition';
+                hourlyAmBtn.className = 'px-3 py-1 text-xs font-bold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            }
+
+            const filtered = list.filter(item => period === 'AM' ? item.hour < 12 : item.hour >= 12);
+            hourlyWeatherList.innerHTML = filtered.map(item => {
+                const info = getWeatherInfo(item.code);
+                const label = `${String(item.hour).padStart(2, '0')}시`;
+                const temp = (item.temp !== null && item.temp !== undefined) ? `${Math.round(item.temp)}°` : '-';
+                const feels = (item.feels !== null && item.feels !== undefined) ? `${Math.round(item.feels)}°` : '-';
+                const prob = (item.precipProb !== null && item.precipProb !== undefined) ? `${item.precipProb}%` : '-';
+                const hum = (item.humidity !== null && item.humidity !== undefined) ? `${item.humidity}%` : '-';
+                const wind = (item.wind !== null && item.wind !== undefined) ? `${item.wind}km/h` : '-';
+                const rain = (item.precip !== null && item.precip !== undefined) ? `${item.precip}mm` : '0mm';
+
+                return `
+                    <div class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-sky-100 dark:border-slate-700/60 flex flex-col gap-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${label}</span>
+                            <span class="text-base leading-none" title="${info.text}">${info.icon}</span>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span class="text-sm font-black text-sky-700 dark:text-sky-300">${temp}</span>
+                            <span class="text-[10px] text-slate-400">체감 ${feels}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${info.text}</div>
+                        <div class="grid grid-cols-2 gap-x-1 text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
+                            <span>💧 ${prob}</span>
+                            <span>💦 ${hum}</span>
+                            <span>🌧 ${rain}</span>
+                            <span>💨 ${wind}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 풍향(도)을 8방위 한글로 변환
+         */
+        function getWindDirectionKo(deg) {
+            if (deg === null || deg === undefined || isNaN(deg)) return '-';
+            const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        /**
+         * WMO 날씨 코드를 아이콘과 한글 상태로 변환
+         */
+        function getWeatherInfo(code) {
+            const map = {
+                0: { icon: '☀️', text: '맑음' },
+                1: { icon: '🌤️', text: '대체로 맑음' },
+                2: { icon: '⛅', text: '구름 조금' },
+                3: { icon: '☁️', text: '흐림' },
+                45: { icon: '🌫️', text: '안개' },
+                48: { icon: '🌫️', text: '서리 안개' },
+                51: { icon: '🌦️', text: '약한 이슬비' },
+                53: { icon: '🌦️', text: '이슬비' },
+                55: { icon: '🌧️', text: '강한 이슬비' },
+                56: { icon: '🌧️', text: '어는 이슬비' },
+                57: { icon: '🌧️', text: '강한 어는 이슬비' },
+                61: { icon: '🌦️', text: '약한 비' },
+                63: { icon: '🌧️', text: '비' },
+                65: { icon: '🌧️', text: '강한 비' },
+                66: { icon: '🌧️', text: '어는 비' },
+                67: { icon: '🌧️', text: '강한 어는 비' },
+                71: { icon: '🌨️', text: '약한 눈' },
+                73: { icon: '❄️', text: '눈' },
+                75: { icon: '❄️', text: '강한 눈' },
+                77: { icon: '🌨️', text: '싸락눈' },
+                80: { icon: '🌦️', text: '약한 소나기' },
+                81: { icon: '🌧️', text: '소나기' },
+                82: { icon: '⛈️', text: '강한 소나기' },
+                85: { icon: '🌨️', text: '약한 눈보라' },
+                86: { icon: '❄️', text: '강한 눈보라' },
+                95: { icon: '⛈️', text: '뇌우' },
+                96: { icon: '⛈️', text: '우박 동반 뇌우' },
+                99: { icon: '⛈️', text: '강한 우박 뇌우' }
+            };
+            return map[code] || { icon: '🌡️', text: '날씨 정보' };
+        }
+
+        // 시계 설정 상태 (localStorage 연동)
+        let currentClockTheme = localStorage.getItem('desktop_calendar_clock_theme') || 'glass';
+        let is24HourFormat = localStorage.getItem('desktop_calendar_clock_24h') !== 'false';
+        let showSeconds = localStorage.getItem('desktop_calendar_clock_sec') !== 'false';
+        const WEEKDAYS_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+
+        // 음력 포맷터 (브라우저 내장 Intl 활용 - 오프라인/API 불필요)
+        const lunarFormatter = new Intl.DateTimeFormat('ko-KR-u-ca-chinese', {
+            month: 'numeric',
+            day: 'numeric'
+        });
+
+        /**
+         * 실시간 디지털 시계 업데이트 (5가지 고급 디자인 지원)
+         */
+        function updateClock() {
+            const now = new Date();
+            let rawHours = now.getHours();
+            const ampm = rawHours >= 12 ? 'PM' : 'AM';
+            let displayHours = is24HourFormat ? rawHours : (rawHours % 12 || 12);
+
+            const hh = String(displayHours).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            const secNum = now.getSeconds();
+            const secPercent = ((secNum / 60) * 100).toFixed(1);
+
+            const dateLabel = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS_KO[now.getDay()]}`;
+
+            // 카드 테마 클래스 적용
+            heroClockCardEl.className = `w-full rounded-3xl px-5 py-5 sm:px-8 sm:py-6 flex flex-col items-center justify-center transition-all duration-300 clock-theme-${currentClockTheme}`;
+
+            let html = '';
+
+            if (currentClockTheme === 'glass') {
+                html = `
+                    <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.7)]"></span>
+                        <span>${dateLabel}</span>
+                    </div>
+                    <div class="flex items-baseline justify-center gap-2.5 sm:gap-3">
+                        ${!is24HourFormat ? `<span class="px-2.5 py-1 rounded-xl text-xs sm:text-sm font-extrabold tracking-widest bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-slate-200">${ampm}</span>` : ''}
+                        <div class="hero-clock-digits font-extrabold tracking-tight text-slate-900 dark:text-white">
+                            ${hh}<span class="opacity-40 mx-0.5">:</span>${mm}${showSeconds ? `<span class="opacity-40 mx-0.5">:</span><span class="text-blue-600 dark:text-blue-400">${ss}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (currentClockTheme === 'flip') {
+                html = `
+                    <div class="text-xs sm:text-sm font-bold tracking-wider text-slate-600 dark:text-slate-400 mb-3 uppercase">
+                        ${dateLabel} ${!is24HourFormat ? `· ${ampm}` : ''}
+                    </div>
+                    <div class="flex items-center justify-center gap-2 sm:gap-3 hero-clock-digits font-extrabold tracking-tight">
+                        <span class="flip-tile">${hh}</span>
+                        <span class="text-slate-500 dark:text-slate-600 text-[0.7em] font-bold">:</span>
+                        <span class="flip-tile">${mm}</span>
+                        ${showSeconds ? `<span class="text-slate-500 dark:text-slate-600 text-[0.7em] font-bold">:</span><span class="flip-tile flip-sec">${ss}</span>` : ''}
+                    </div>
+                `;
+            } else if (currentClockTheme === 'gold') {
+                html = `
+                    <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold tracking-[0.18em] text-amber-800/80 dark:text-amber-300/80 mb-2 uppercase">
+                        <span class="w-6 h-px bg-amber-600/40 dark:bg-amber-400/40"></span>
+                        <span>${dateLabel}</span>
+                        <span class="w-6 h-px bg-amber-600/40 dark:bg-amber-400/40"></span>
+                    </div>
+                    <div class="flex items-baseline justify-center gap-3">
+                        ${!is24HourFormat ? `<span class="text-xs sm:text-sm font-bold tracking-[0.2em] text-amber-700 dark:text-amber-400">${ampm}</span>` : ''}
+                        <div class="hero-clock-digits font-bold tracking-wider gold-gradient-text">
+                            ${hh}:${mm}${showSeconds ? `:${ss}` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (currentClockTheme === 'swiss') {
+                html = `
+                    <div class="w-full max-w-2xl flex flex-col sm:flex-row items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-900/15 dark:border-white/15">
+                        <span class="text-xs font-extrabold tracking-[0.22em] text-slate-900 dark:text-white uppercase">KOREA STANDARD TIME</span>
+                        <span class="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">${dateLabel}</span>
+                    </div>
+                    <div class="flex items-baseline justify-center gap-2 sm:gap-3">
+                        ${!is24HourFormat ? `<span class="text-xs sm:text-sm font-extrabold tracking-widest text-slate-500 dark:text-slate-400">${ampm}</span>` : ''}
+                        <div class="hero-clock-digits font-black tracking-tighter text-slate-950 dark:text-white">
+                            ${hh}:${mm}${showSeconds ? `<span class="text-[0.65em] font-bold text-rose-500 ml-1.5">.${ss}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (currentClockTheme === 'aurora') {
+                html = `
+                    <div class="aurora-glow"></div>
+                    <div class="relative z-10 text-xs sm:text-sm font-semibold tracking-wider text-sky-700 dark:text-sky-300 mb-2">
+                        ${dateLabel} ${!is24HourFormat ? `· ${ampm}` : ''}
+                    </div>
+                    <div class="relative z-10 hero-clock-digits font-extrabold tracking-tight text-sky-950 dark:text-cyan-100 drop-shadow-[0_0_16px_rgba(56,189,248,0.45)]">
+                        ${hh}<span class="text-sky-500/70 mx-0.5">:</span>${mm}${showSeconds ? `<span class="text-sky-500/70 mx-0.5">:</span><span class="text-sky-600 dark:text-sky-300">${ss}</span>` : ''}
+                    </div>
+                    ${showSeconds ? `
+                    <div class="relative z-10 w-full max-w-md h-1.5 rounded-full bg-sky-900/10 dark:bg-white/10 mt-3 overflow-hidden">
+                        <div class="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-indigo-500 transition-all duration-300" style="width: ${secPercent}%;"></div>
+                    </div>` : ''}
+                `;
+            } else if (currentClockTheme === 'chrono') {
+                html = `
+                    <div class="w-full max-w-2xl flex items-center justify-between text-[11px] sm:text-xs font-bold tracking-[0.22em] text-slate-400 mb-3 uppercase">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>CHRONOGRAPH</span>
+                        <span>${dateLabel}</span>
+                    </div>
+                    <div class="chrono-ring rounded-2xl px-6 py-3 sm:px-9 sm:py-4 bg-slate-900/80 flex items-baseline justify-center gap-2 sm:gap-3">
+                        ${!is24HourFormat ? `<span class="text-xs sm:text-sm font-bold tracking-widest text-amber-400">${ampm}</span>` : ''}
+                        <div class="hero-clock-digits font-extrabold tracking-wider text-slate-100">
+                            ${hh}<span class="text-slate-500 mx-0.5">:</span>${mm}${showSeconds ? `<span class="text-slate-500 mx-0.5">:</span><span class="text-amber-400">${ss}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            } else if (currentClockTheme === 'nixie') {
+                html = `
+                    <div class="text-xs sm:text-sm font-semibold tracking-[0.2em] text-orange-300/80 mb-3 uppercase">
+                        ${dateLabel} ${!is24HourFormat ? `· ${ampm}` : ''}
+                    </div>
+                    <div class="flex items-center justify-center gap-2 sm:gap-3 hero-clock-digits font-bold tracking-wider">
+                        <span class="nixie-digit">${hh}</span>
+                        <span class="text-orange-400/70 text-[0.7em]">:</span>
+                        <span class="nixie-digit">${mm}</span>
+                        ${showSeconds ? `<span class="text-orange-400/70 text-[0.7em]">:</span><span class="nixie-digit">${ss}</span>` : ''}
+                    </div>
+                `;
+            } else if (currentClockTheme === 'emerald') {
+                html = `
+                    <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold tracking-[0.16em] text-emerald-700 dark:text-emerald-300/90 mb-2 uppercase">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
+                        <span>${dateLabel}</span>
+                    </div>
+                    <div class="flex items-baseline justify-center gap-2.5 sm:gap-3">
+                        ${!is24HourFormat ? `<span class="text-xs sm:text-sm font-bold tracking-widest text-emerald-600 dark:text-emerald-400">${ampm}</span>` : ''}
+                        <div class="hero-clock-digits font-extrabold tracking-tight emerald-text">
+                            ${hh}:${mm}${showSeconds ? `:${ss}` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            heroClockCardEl.innerHTML = html;
+        }
+
+        /**
+         * 시계 디자인 콤보박스 및 상태 업데이트
+         */
+        function setClockTheme(theme) {
+            currentClockTheme = theme;
+            localStorage.setItem('desktop_calendar_clock_theme', theme);
+            if (clockThemeSelect) {
+                clockThemeSelect.value = theme;
+            }
+            updateClock();
+        }
+
+        function updateClockOptionButtons() {
+            toggleHourFormatBtn.textContent = is24HourFormat ? '24H' : '12H (AM/PM)';
+            toggleSecondsBtn.textContent = showSeconds ? '초 표시 ON' : '초 표시 OFF';
+            if (showSeconds) {
+                toggleSecondsBtn.classList.add('text-blue-600', 'dark:text-blue-400');
+            } else {
+                toggleSecondsBtn.classList.remove('text-blue-600', 'dark:text-blue-400');
+            }
+        }
+
+        /**
+         * 날짜 키 포맷 (YYYY-MM-DD)
+         */
+        function formatDateKey(year, monthIndex, day) {
+            const m = String(monthIndex + 1).padStart(2, '0');
+            const d = String(day).padStart(2, '0');
+            return `${year}-${m}-${d}`;
+        }
+
+        /**
+         * 공휴일 이름 반환
+         */
+        function getHolidayName(year, monthIndex, day) {
+            const key = formatDateKey(year, monthIndex, day);
+            if (KOREAN_HOLIDAYS[key]) {
+                return KOREAN_HOLIDAYS[key];
+            }
+            const mdKey = `${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            return FIXED_HOLIDAYS[mdKey] || null;
+        }
+
+        /**
+         * 음력 날짜 문자열 반환 (예: '11.9')
+         */
+        function getLunarDateString(date) {
+            try {
+                const parts = lunarFormatter.formatToParts(date);
+                const month = parts.find(p => p.type === 'month')?.value;
+                const day = parts.find(p => p.type === 'day')?.value;
+                if (month && day) {
+                    return `${month}.${day}`;
+                }
+                return '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        /**
+         * 글자 크기 콤보박스 및 상태 업데이트
+         */
+        function setFontSize(size) {
+            document.body.setAttribute('data-font-size', size);
+            localStorage.setItem('desktop_calendar_fontsize', size);
+            if (fontSizeSelect) {
+                fontSizeSelect.value = size;
+            }
+        }
+
+        /**
+         * localStorage 메모 불러오기 및 저장
+         */
+        function getMemos() {
+            try {
+                return JSON.parse(localStorage.getItem('desktop_calendar_memos') || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveMemos(memos) {
+            localStorage.setItem('desktop_calendar_memos', JSON.stringify(memos));
+        }
+
+        /**
+         * HTML 이스케이프 (XSS 방지)
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * 메모 & 상세 날씨 모달 열기
+         */
+        function openMemoModal(year, monthIndex, day, lunarStr, holidayName) {
+            selectedDateKey = formatDateKey(year, monthIndex, day);
+            const dateObj = new Date(year, monthIndex, day);
+            const weekday = WEEKDAYS_KO[dateObj.getDay()];
+
+            modalDateTitle.textContent = `${year}년 ${monthIndex + 1}월 ${day}일 (${weekday.replace('요일', '')})`;
+            modalLunarSubtitle.textContent = lunarStr ? `음력 ${lunarStr}` : '';
+
+            if (holidayName) {
+                modalHolidayBadge.textContent = `공휴일: ${holidayName}`;
+                modalHolidayBadge.classList.remove('hidden');
+            } else {
+                modalHolidayBadge.classList.add('hidden');
+            }
+
+            // 메모 불러오기
+            const memos = getMemos();
+            memoTextarea.value = memos[selectedDateKey] || '';
+
+            // 상세 날씨 정보 표시
+            modalWeatherLocation.textContent = `${weatherLocation.name} 기준`;
+            const w = weatherCache[selectedDateKey];
+            if (w && w.tempMax !== null && w.tempMax !== undefined) {
+                const info = getWeatherInfo(w.code);
+                const minT = Math.round(w.tempMin);
+                const maxT = Math.round(w.tempMax);
+                const feelsMin = (w.feelsMin !== null && w.feelsMin !== undefined) ? `${Math.round(w.feelsMin)}°` : '-';
+                const feelsMax = (w.feelsMax !== null && w.feelsMax !== undefined) ? `${Math.round(w.feelsMax)}°` : '-';
+                const precipProb = (w.precipProb !== null && w.precipProb !== undefined) ? `${w.precipProb}%` : '-';
+                const precipSum = (w.precipSum !== null && w.precipSum !== undefined) ? `${w.precipSum}mm` : '0mm';
+                const windMax = (w.windMax !== null && w.windMax !== undefined) ? `${w.windMax}km/h` : '-';
+                const windDir = getWindDirectionKo(w.windDir);
+                const uvMax = (w.uvMax !== null && w.uvMax !== undefined) ? w.uvMax : '-';
+
+                modalWeatherIcon.textContent = info.icon;
+                modalWeatherTitle.textContent = info.text;
+                modalWeatherTempRange.textContent = `${minT}° / ${maxT}°`;
+                modalWeatherDetails.innerHTML = `
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">체감온도</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${feelsMin} / ${feelsMax}</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">강수확률 / 강수량</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${precipProb} / ${precipSum}</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">최대풍속 / 풍향</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${windMax} (${windDir})</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">자외선 지수</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${uvMax}</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">일출</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${w.sunrise}</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/70 dark:bg-slate-900/50">
+                        <div class="text-[10px] text-slate-400">일몰</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200">${w.sunset}</div>
+                    </div>
+                `;
+                renderHourlyWeather(selectedDateKey, currentHourlyPeriod);
+            } else {
+                modalWeatherIcon.textContent = 'ℹ️';
+                modalWeatherTitle.textContent = '해당 날짜의 날씨 정보가 없습니다';
+                modalWeatherTempRange.textContent = '--° / --°';
+                modalWeatherDetails.innerHTML = '';
+                hourlyWeatherWrap.classList.add('hidden');
+            }
+
+            memoModal.classList.remove('hidden');
+            memoModal.classList.add('flex');
+        }
+
+        /**
+         * 메모 모달 닫기
+         */
+        function closeMemoModal() {
+            memoModal.classList.add('hidden');
+            memoModal.classList.remove('flex');
+            selectedDateKey = null;
+        }
+
+        // 24시간 오전/오후 탭 버튼 이벤트
+        hourlyAmBtn.addEventListener('click', () => {
+            if (selectedDateKey) renderHourlyWeather(selectedDateKey, 'AM');
+        });
+        hourlyPmBtn.addEventListener('click', () => {
+            if (selectedDateKey) renderHourlyWeather(selectedDateKey, 'PM');
+        });
+
+        /**
+         * 달력 렌더링
+         */
+        function renderCalendar() {
+            currentYearText.textContent = viewYear;
+            currentMonthText.textContent = `${viewMonth + 1}월`;
+            calendarGridEl.innerHTML = '';
+
+            const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+            const startDayOfWeek = firstDayOfMonth.getDay(); // 0(일) ~ 6(토)
+            const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+            const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+            const memos = getMemos();
+            const now = new Date();
+            const todayKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+
+            // 총 35칸 또는 42칸 계산
+            const totalCells = (startDayOfWeek + daysInMonth > 35) ? 42 : 35;
+
+            for (let i = 0; i < totalCells; i++) {
+                let cellYear = viewYear;
+                let cellMonth = viewMonth;
+                let cellDay = 0;
+                let isCurrentMonth = true;
+
+                if (i < startDayOfWeek) {
+                    // 이전 달 날짜
+                    cellDay = prevMonthDays - startDayOfWeek + 1 + i;
+                    cellMonth = viewMonth - 1;
+                    if (cellMonth < 0) {
+                        cellMonth = 11;
+                        cellYear--;
+                    }
+                    isCurrentMonth = false;
+                } else if (i >= startDayOfWeek + daysInMonth) {
+                    // 다음 달 날짜
+                    cellDay = i - (startDayOfWeek + daysInMonth) + 1;
+                    cellMonth = viewMonth + 1;
+                    if (cellMonth > 11) {
+                        cellMonth = 0;
+                        cellYear++;
+                    }
+                    isCurrentMonth = false;
+                } else {
+                    // 이번 달 날짜
+                    cellDay = i - startDayOfWeek + 1;
+                }
+
+                const cellDate = new Date(cellYear, cellMonth, cellDay);
+                const dayOfWeek = cellDate.getDay();
+                const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
+                const isToday = (dateKey === todayKey);
+                const holidayName = getHolidayName(cellYear, cellMonth, cellDay);
+                const lunarStr = getLunarDateString(cellDate);
+                const hasMemo = Boolean(memos[dateKey] && memos[dateKey].trim() !== '');
+
+                // 셀 엘리먼트 생성
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.className = `relative flex flex-col items-center justify-center p-2 sm:p-3 min-h-[82px] sm:min-h-[100px] bg-white/80 dark:bg-slate-900/60 hover:bg-blue-50/70 dark:hover:bg-slate-800/90 transition-all duration-150 focus:outline-none group ${
+                    isCurrentMonth ? '' : 'opacity-40'
+                }`;
+
+                // 오늘 날짜 강조 스타일
+                if (isToday) {
+                    cell.classList.add('ring-2', 'ring-inset', 'ring-blue-500', 'bg-blue-50/80', 'dark:bg-blue-900/30', 'z-10');
+                }
+
+                // 날짜 색상 결정 (일요일/공휴일: 빨간색, 토요일: 파란색)
+                let numColorClass = 'text-slate-800 dark:text-slate-100';
+                if (dayOfWeek === 0 || holidayName) {
+                    numColorClass = 'text-rose-600 dark:text-rose-400';
+                } else if (dayOfWeek === 6) {
+                    numColorClass = 'text-blue-600 dark:text-blue-400';
+                }
+
+                // 메모 배지 (우측 상단)
+                const memoBadgeHTML = hasMemo
+                    ? `<span title="일정 메모 있음" class="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-sm ring-2 ring-white dark:ring-slate-900"></span>`
+                    : '';
+
+                // 오늘 라벨 (좌측 상단)
+                const todayBadgeHTML = isToday
+                    ? `<span class="absolute top-2 left-2 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-blue-600 text-white">오늘</span>`
+                    : '';
+
+                // 공휴일 명칭
+                const holidayHTML = holidayName
+                    ? `<span class="holiday-text font-semibold text-rose-600 dark:text-rose-400 mt-0.5 truncate max-w-full px-1">${holidayName}</span>`
+                    : '';
+
+                // 음력 표기
+                const lunarHTML = lunarStr
+                    ? `<span class="lunar-text text-slate-400 dark:text-slate-500 mt-0.5 font-medium">음 ${lunarStr}</span>`
+                    : '';
+
+                // 메모 미리보기 (한 줄)
+                const memoPreviewHTML = hasMemo
+                    ? `<span class="hidden sm:block text-[11px] text-amber-700 dark:text-amber-300/90 bg-amber-100/70 dark:bg-amber-900/30 px-1.5 py-0.5 rounded mt-1 truncate max-w-[92%]">${escapeHtml(memos[dateKey].split('\n')[0])}</span>`
+                    : '';
+
+                // 간단 날씨 표시 (날짜 밑)
+                const w = weatherCache[dateKey];
+                let weatherBadgeHTML = '';
+                if (w && w.tempMax !== null && w.tempMax !== undefined) {
+                    const info = getWeatherInfo(w.code);
+                    const minT = Math.round(w.tempMin);
+                    const maxT = Math.round(w.tempMax);
+                    weatherBadgeHTML = `<span class="text-[11px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-100/60 dark:bg-sky-900/30 px-1.5 py-0.5 rounded-md mt-1 flex items-center gap-1 max-w-[95%] truncate" title="${info.text} (최저 ${minT}° / 최고 ${maxT}°)"><span>${info.icon}</span><span>${minT}°/${maxT}°</span></span>`;
+                }
+
+                cell.innerHTML = `
+                    ${todayBadgeHTML}
+                    ${memoBadgeHTML}
+                    <span class="day-num font-bold ${numColorClass}">${cellDay}</span>
+                    ${lunarHTML}
+                    ${holidayHTML}
+                    ${weatherBadgeHTML}
+                    ${memoPreviewHTML}
+                `;
+
+                cell.addEventListener('click', () => openMemoModal(cellYear, cellMonth, cellDay, lunarStr, holidayName));
+                calendarGridEl.appendChild(cell);
+            }
+
+            // 현재 표시 중인 월의 날씨 데이터 로드
+            fetchWeatherForMonth(viewYear, viewMonth);
+        }
+
+        /**
+         * 연도 선택 드롭다운 렌더링
+         */
+        function renderYearPicker() {
+            const endYear = yearPickerStart + 11;
+            yearRangeLabel.textContent = `${yearPickerStart} - ${endYear}`;
+            yearGrid.innerHTML = '';
+
+            for (let y = yearPickerStart; y <= endYear; y++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = (y === viewYear);
+                btn.textContent = `${y}`;
+                btn.className = `py-2 text-sm font-bold rounded-xl transition active:scale-95 ${
+                    isSelected
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`;
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    viewYear = y;
+                    yearDropdown.classList.add('hidden');
+                    renderCalendar();
+                });
+                yearGrid.appendChild(btn);
+            }
+        }
+
+        yearSelectBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = yearDropdown.classList.contains('hidden');
+            if (isHidden) {
+                yearPickerStart = Math.floor(viewYear / 12) * 12;
+                renderYearPicker();
+                yearDropdown.classList.remove('hidden');
+                if (!settingsMenu.classList.contains('hidden')) {
+                    settingsMenu.classList.add('hidden');
+                }
+            } else {
+                yearDropdown.classList.add('hidden');
+            }
+        });
+
+        yearDropdown.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
+        yearDecadePrevBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            yearPickerStart -= 12;
+            renderYearPicker();
+        });
+
+        yearDecadeNextBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            yearPickerStart += 12;
+            renderYearPicker();
+        });
+
+        /**
+         * 이벤트 리스너 등록
+         */
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+            viewMonth--;
+            if (viewMonth < 0) {
+                viewMonth = 11;
+                viewYear--;
+            }
+            renderCalendar();
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+            viewMonth++;
+            if (viewMonth > 11) {
+                viewMonth = 0;
+                viewYear++;
+            }
+            renderCalendar();
+        });
+
+        document.getElementById('todayBtn').addEventListener('click', () => {
+            const now = new Date();
+            viewYear = now.getFullYear();
+            viewMonth = now.getMonth();
+            renderCalendar();
+        });
+
+        // 테마 토글
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            const html = document.documentElement;
+            html.classList.toggle('dark');
+            localStorage.setItem('desktop_calendar_theme', html.classList.contains('dark') ? 'dark' : 'light');
+        });
+
+        // 설정 드롭다운 토글 및 바깥 클릭 시 닫기
+        settingsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            settingsMenu.classList.toggle('hidden');
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsMenu.classList.add('hidden');
+        });
+
+        settingsMenu.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
+        document.addEventListener('click', () => {
+            if (!settingsMenu.classList.contains('hidden')) {
+                settingsMenu.classList.add('hidden');
+            }
+            if (!yearDropdown.classList.contains('hidden')) {
+                yearDropdown.classList.add('hidden');
+            }
+        });
+
+        // 모바일 터치 스와이프(드래그)로 이전월/다음월 이동
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let isSwiping = false;
+
+        calendarGridEl.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            isSwiping = true;
+        }, { passive: true });
+
+        calendarGridEl.addEventListener('touchend', (e) => {
+            if (!isSwiping || e.changedTouches.length !== 1) return;
+            isSwiping = false;
+            const touchEndX = e.changedTouches[0].clientX;
+            const touchEndY = e.changedTouches[0].clientY;
+            const diffX = touchEndX - touchStartX;
+            const diffY = touchEndY - touchStartY;
+
+            // 수평 이동이 수직 이동보다 크고 최소 50px 이상일 때만 월 전환
+            if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY) * 1.3) {
+                if (diffX < 0) {
+                    // 왼쪽으로 드래그 -> 다음 월
+                    viewMonth++;
+                    if (viewMonth > 11) {
+                        viewMonth = 0;
+                        viewYear++;
+                    }
+                    renderCalendar();
+                } else {
+                    // 오른쪽으로 드래그 -> 이전 월
+                    viewMonth--;
+                    if (viewMonth < 0) {
+                        viewMonth = 11;
+                        viewYear--;
+                    }
+                    renderCalendar();
+                }
+            }
+        }, { passive: true });
+        memoModal.addEventListener('click', (e) => {
+            if (e.target === memoModal) closeMemoModal();
+        });
+
+        document.getElementById('saveMemoBtn').addEventListener('click', () => {
+            if (!selectedDateKey) return;
+            const memos = getMemos();
+            const val = memoTextarea.value.trim();
+            if (val) {
+                memos[selectedDateKey] = val;
+            } else {
+                delete memos[selectedDateKey];
+            }
+            saveMemos(memos);
+            closeMemoModal();
+            renderCalendar();
+        });
+
+        document.getElementById('deleteMemoBtn').addEventListener('click', () => {
+            if (!selectedDateKey) return;
+            const memos = getMemos();
+            delete memos[selectedDateKey];
+            saveMemos(memos);
+            closeMemoModal();
+            renderCalendar();
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => closeMemoModal());
+        document.getElementById('cancelMemoBtn').addEventListener('click', () => closeMemoModal());
+
+        // 시계 디자인 콤보박스 및 상태 업데이트
+        if (clockThemeSelect) {
+            clockThemeSelect.addEventListener('change', (e) => {
+                setClockTheme(e.target.value);
+            });
+        }
+
+        if (fontSizeSelect) {
+            fontSizeSelect.addEventListener('change', (e) => {
+                setFontSize(e.target.value);
+            });
+        }
+
+        if (toggleHourFormatBtn) {
+            toggleHourFormatBtn.addEventListener('click', () => {
+                is24HourFormat = !is24HourFormat;
+                localStorage.setItem('desktop_calendar_clock_24h', String(is24HourFormat));
+                updateClockOptionButtons();
+                updateClock();
+            });
+        }
+
+        if (toggleSecondsBtn) {
+            toggleSecondsBtn.addEventListener('click', () => {
+                showSeconds = !showSeconds;
+                localStorage.setItem('desktop_calendar_clock_sec', String(showSeconds));
+                updateClockOptionButtons();
+                updateClock();
+            });
+        }
+
+        // =========================================================
+        // PC / 스마트폰 위젯(앱) 설치 안내 모달
+        // =========================================================
+        const widgetGuideModal = document.getElementById('widgetGuideModal');
+        const widgetGuideTitle = document.getElementById('widgetGuideTitle');
+        const widgetGuideBody = document.getElementById('widgetGuideBody');
+        const closeWidgetGuideBtn = document.getElementById('closeWidgetGuideBtn');
+        const confirmWidgetGuideBtn = document.getElementById('confirmWidgetGuideBtn');
+        const copyWidgetUrlBtn = document.getElementById('copyWidgetUrlBtn');
+        const launchPopupWidgetBtn = document.getElementById('launchPopupWidgetBtn');
+        const pcWidgetBtn = document.getElementById('pcWidgetBtn');
+        const mobileWidgetBtn = document.getElementById('mobileWidgetBtn');
+
+        function openWidgetGuide(type) {
+            if (!settingsMenu.classList.contains('hidden')) {
+                settingsMenu.classList.add('hidden');
+            }
+            if (type === 'pc') {
+                widgetGuideTitle.textContent = 'PC 위젯으로 만들기';
+                launchPopupWidgetBtn.classList.remove('hidden');
+                widgetGuideBody.innerHTML = `
+                    <div class="p-3 rounded-2xl bg-blue-50 dark:bg-blue-900/25 border border-blue-200/70 dark:border-blue-800/60">
+                        <div class="font-bold text-blue-800 dark:text-blue-300 mb-1">방법 1. 미니 위젯 창으로 띄우기 (추천)</div>
+                        <p class="text-xs">아래 <b>[미니 위젯 창 열기]</b> 버튼을 누르면 주소창이 없는 깔끔한 위젯 크기의 새 창으로 열립니다.</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700">
+                        <div class="font-bold text-slate-900 dark:text-white mb-1">방법 2. Chrome / Edge 바탕화면 앱으로 설치</div>
+                        <ol class="list-decimal list-inside text-xs space-y-1">
+                            <li>브라우저 우측 상단 <b>⋮ (메뉴)</b> 클릭</li>
+                            <li><b>저장 및 공유 → 바로가기 만들기</b> (또는 <b>앱 → 이 사이트를 앱으로 설치</b>) 선택</li>
+                            <li><b>"창으로 열기"</b>에 체크 후 만들기 완료</li>
+                        </ol>
+                    </div>
+                `;
+            } else {
+                widgetGuideTitle.textContent = '스마트폰 위젯으로 만들기';
+                launchPopupWidgetBtn.classList.add('hidden');
+                widgetGuideBody.innerHTML = `
+                    <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60">
+                        <div class="font-bold text-emerald-800 dark:text-emerald-300 mb-1">안드로이드 (Chrome / 삼성 인터넷)</div>
+                        <ol class="list-decimal list-inside text-xs space-y-1">
+                            <li>우측 상단/하단 <b>메뉴(⋮ 또는 ≡)</b> 탭</li>
+                            <li><b>홈 화면에 추가</b> 선택</li>
+                            <li>홈 화면 아이콘을 눌러 앱처럼 전체화면으로 실행</li>
+                        </ol>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700">
+                        <div class="font-bold text-slate-900 dark:text-white mb-1">아이폰 / 아이패드 (Safari)</div>
+                        <ol class="list-decimal list-inside text-xs space-y-1">
+                            <li>하단 가운데 <b>공유 버튼(□↑)</b> 탭</li>
+                            <li><b>홈 화면에 추가</b> 선택 후 우측 상단 <b>추가</b> 탭</li>
+                            <li>바탕화면에 생성된 달력 아이콘으로 바로 실행</li>
+                        </ol>
+                    </div>
+                `;
+            }
+            widgetGuideModal.classList.remove('hidden');
+            widgetGuideModal.classList.add('flex');
+        }
+
+        function closeWidgetGuide() {
+            widgetGuideModal.classList.add('hidden');
+            widgetGuideModal.classList.remove('flex');
+        }
+
+        if (pcWidgetBtn) pcWidgetBtn.addEventListener('click', () => openWidgetGuide('pc'));
+        if (mobileWidgetBtn) mobileWidgetBtn.addEventListener('click', () => openWidgetGuide('mobile'));
+        if (closeWidgetGuideBtn) closeWidgetGuideBtn.addEventListener('click', closeWidgetGuide);
+        if (confirmWidgetGuideBtn) confirmWidgetGuideBtn.addEventListener('click', closeWidgetGuide);
+        if (widgetGuideModal) {
+            widgetGuideModal.addEventListener('click', (e) => {
+                if (e.target === widgetGuideModal) closeWidgetGuide();
+            });
+        }
+        if (copyWidgetUrlBtn) {
+            copyWidgetUrlBtn.addEventListener('click', () => {
+                const tempInput = document.createElement('input');
+                tempInput.value = window.location.href;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                const originalText = copyWidgetUrlBtn.textContent;
+                copyWidgetUrlBtn.textContent = '복사 완료!';
+                setTimeout(() => { copyWidgetUrlBtn.textContent = originalText; }, 1500);
+            });
+        }
+        if (launchPopupWidgetBtn) {
+            launchPopupWidgetBtn.addEventListener('click', () => {
+                const width = 460;
+                const height = 720;
+                const left = Math.max(0, (window.screen.width - width) - 40);
+                const top = 40;
+                const features = `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes`;
+
+                if (window.location.href.startsWith('blob:')) {
+                    // 미리보기(blob:) 환경에서는 새 창이 임시 주소에 접근할 수 없으므로 HTML을 직접 주입
+                    const popup = window.open('about:blank', 'DesktopCalendarWidget', features);
+                    if (popup) {
+                        popup.document.open();
+                        popup.document.write('<!DOCTYPE html>\n' + document.documentElement.outerHTML);
+                        popup.document.close();
+                    }
+                } else {
+                    // 일반 http/https 또는 로컬 파일 환경
+                    window.open(window.location.href, 'DesktopCalendarWidget', features);
+                }
+                closeWidgetGuide();
+            });
+        }
+
+        /**
+         * 초기화
+         */
+        (function init() {
+            // 저장된 테마 복원
+            const savedTheme = localStorage.getItem('desktop_calendar_theme');
+            if (savedTheme === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+
+            // 저장된 글자 크기 복원
+            const savedSize = localStorage.getItem('desktop_calendar_fontsize') || 'large';
+            setFontSize(savedSize);
+
+            // 시계 테마 및 옵션 복원
+            updateClockOptionButtons();
+            setClockTheme(currentClockTheme);
+
+            // 시계 및 달력 시작
+            setInterval(updateClock, 1000);
+            renderCalendar();
+        })();
+    </script>
+<style>
+div:has(>#todayBtn){display:none!important}
+#appContainer>header{flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
+#appContainer>header>div{flex-wrap:nowrap!important;gap:6px!important}
+@media(max-width:640px){#appContainer>header{padding-left:12px!important;padding-right:12px!important}#currentYearMonth{font-size:1.35rem!important;white-space:nowrap}#appContainer>header>div+div button{padding:8px!important}}
+#settingsMenu{position:fixed!important;z-index:1000;top:max(8px,env(safe-area-inset-top))!important;bottom:max(8px,env(safe-area-inset-bottom));left:8px!important;right:8px!important;width:auto!important;max-width:30rem;margin:0 auto!important;overflow-y:auto;overscroll-behavior:contain;text-align:left}
+.xs{margin-top:14px;padding-top:12px;border-top:1px solid #8884;font-weight:700;font-size:.9rem}
+.xs label{display:block;margin-top:10px}
+.xs select,.xs input,.xs button{width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border-radius:14px;border:1px solid #8886;background:#fff;color:#0f172a;font-weight:700}
+.dark .xs select,.dark .xs input,.dark .xs button{background:#1e293b;color:#f1f5f9}
+.xg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xs p{font-weight:500;font-size:.8rem;opacity:.75;margin-top:6px}
+body[data-set=navy]{background:#c7d2fe!important}body[data-set=green]{background:#d1fae5!important}body[data-set=rose]{background:#ffe4e6!important}
+.dark body[data-set]{background:#0f172a!important}
+body[data-bg=grid],body[data-cal=grid] #calendarGrid::after,body[data-clk=grid] #heroClockCard::after{background-image:linear-gradient(#6482 1px,transparent 1px),linear-gradient(90deg,#6482 1px,transparent 1px)!important;background-size:20px 20px!important}
+body[data-bg=dot],body[data-cal=dot] #calendarGrid::after,body[data-clk=dot] #heroClockCard::after{background-image:radial-gradient(#6484 1.5px,transparent 1.5px)!important;background-size:16px 16px!important}
+body[data-bg=line],body[data-cal=line] #calendarGrid::after,body[data-clk=line] #heroClockCard::after{background-image:repeating-linear-gradient(45deg,#6482 0 1px,transparent 1px 12px)!important}
+#calendarGrid,#heroClockCard{position:relative}
+#calendarGrid::after,#heroClockCard::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+body.read{font-weight:600}body.read .lunar-text,body.read .holiday-text{font-weight:800;opacity:1!important}
+body.calm *{animation:none!important;transition:none!important}
+body.nolunar .lunar-text,body.noholi .holiday-text{display:none!important}
+body.focus footer,body.focus #calendarGrid,body.focus #calendarGrid~*,body.focus div:has(+#calendarGrid){display:none!important}
+body[data-mood=morning]{filter:sepia(.12)}body[data-mood=night]{filter:brightness(.88)}
+</style>
+<script>
+(()=>{
+const m=document.getElementById('settingsMenu');document.body.appendChild(m);
+const sel=(k,t,o)=>`<label>${t}<select data-k="${k}">${o.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>`;
+const pat=[['','무늬 없음'],['grid','모눈'],['dot','점'],['line','빗금']];
+const btn=(k,t)=>`<button type="button" data-t="${k}" data-n="${t}"></button>`;
+const regions={'거창':[35.6867,127.9096],'서울':[37.5665,126.978],'부산':[35.1796,129.0756],'대구':[35.8714,128.6014],'인천':[37.4563,126.7052],'광주':[35.1595,126.8526],'대전':[36.3504,127.3845],'제주':[33.4996,126.5312]};
+const box=document.createElement('div');
+box.innerHTML=`<div class="xs">디자인${sel('set','디자인 세트',[['','기본'],['navy','블루 네이비'],['green','민트 그린'],['rose','로즈']])}${sel('bg','전체 바탕 무늬',pat)}${sel('cal','달력 무늬',pat)}${sel('clk','시계 무늬',pat)}</div>
+<div class="xs">접근성 · 화면 분위기${sel('size','전체 글자 크기',[['16','보통'],['18','크게'],['20','아주 크게']])}<div class="xg">${btn('read','가독성 강화')}${btn('calm','움직임 줄이기')}</div>${sel('mood','배경 분위기',[['auto','시간에 따라 자동'],['','끄기']])}</div>
+<div class="xs">달력 및 추천<div class="xg">${btn('lunar','음력 표시')}${btn('holi','공휴일 표시')}</div><button type="button" id="xRec">🌿 오늘의 스마트 추천 보기</button><p id="xOut"></p></div>
+<div class="xs">날씨 지역 설정<p id="xNow"></p><select id="xReg"><option value="">지역 선택</option>${Object.keys(regions).map(r=>`<option>${r}</option>`).join('')}</select><button type="button" id="xGeo">📍 현재 위치 자동</button><p>이 링크에서는 보안 정책상 날씨를 불러올 수 없습니다.</p></div>
+<div class="xs">사용 환경${btn('focus','집중 화면')}<p>설정은 이 브라우저에 저장됩니다. 음력·공휴일은 참고용입니다.</p></div>`;
+const anchor=document.getElementById('pcWidgetBtn').parentElement;anchor.before(...box.children);
+let s={lunar:true,holi:true,mood:'auto',size:'16'};
+try{Object.assign(s,JSON.parse(localStorage.getItem('cal_extra')))}catch(e){}
+const apply=()=>{const b=document.body;
+['set','bg','cal','clk'].forEach(k=>b.dataset[k]=s[k]||'');
+document.documentElement.style.fontSize=s.size+'px';
+['read','calm','focus'].forEach(k=>b.classList.toggle(k,!!s[k]));
+b.classList.toggle('nolunar',!s.lunar);b.classList.toggle('noholi',!s.holi);
+const h=new Date().getHours();b.dataset.mood=s.mood?(h<6||h>=19?'night':h<10?'morning':''):'';
+m.querySelectorAll('[data-k]').forEach(e=>e.value=s[e.dataset.k]||'');
+m.querySelectorAll('[data-t]').forEach(e=>e.textContent=e.dataset.n+(s[e.dataset.t]?' ON':' OFF'));
+document.getElementById('xNow').textContent='현재 지역: '+weatherLocation.name;
+try{localStorage.setItem('cal_extra',JSON.stringify(s))}catch(e){}};
+const setLoc=(name,lat,lon)=>{weatherLocation={name,lat,lon};s.loc=weatherLocation;fetchedMonths.clear();for(const c of [weatherCache,hourlyWeatherCache])Object.keys(c).forEach(k=>delete c[k]);renderCalendar();apply()};
+m.addEventListener('change',e=>{const k=e.target.dataset.k;if(k){s[k]=e.target.value;apply()}else if(e.target.id==='xReg'&&e.target.value)setLoc(e.target.value,...regions[e.target.value])});
+m.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+if(t.dataset.t){s[t.dataset.t]=!s[t.dataset.t];apply()}
+if(t.id==='xRec'){const d=new Date(),h=d.getHours(),mo=d.getMonth()+1;
+document.getElementById('xOut').textContent=(h<11?'아침: 물 한 잔과 오늘 할 일 3가지를 정해 보세요. ':h<18?'낮: 50분 집중 후 10분 스트레칭을 해 보세요. ':'저녁: 내일 일정을 확인하고 화면을 줄여 보세요. ')+(mo>=12||mo<3?'겨울철이니 보온과 실내 환기를 챙기세요.':mo<6?'봄철이니 가벼운 산책이 좋아요.':mo<9?'여름철이니 수분을 자주 드세요.':'가을철이니 일교차에 대비하세요.')}
+if(t.id==='xGeo')navigator.geolocation?.getCurrentPosition(p=>setLoc('현재 위치',p.coords.latitude,p.coords.longitude),()=>{document.getElementById('xNow').textContent='위치 권한을 사용할 수 없습니다.'})});
+if(s.loc)setLoc(s.loc.name,s.loc.lat,s.loc.lon);else apply();
+})();
+</script>
+<style>
+#heroClockCard{box-shadow:inset 0 2px 0 #fffc,0 2px 4px #0f172a1f,0 18px 36px -14px #1d4ed866!important;transform:translateZ(0)}
+#calendarGrid{gap:4px!important;padding:4px}
+#calendarGrid>*{border-radius:12px;box-shadow:inset 0 1px 0 #fff9,0 3px 0 #64748b40,0 6px 12px -6px #0f172a55;transition:transform .15s}
+#calendarGrid>*:hover,#calendarGrid>*:active{transform:translateY(-2px)}
+#calendarGrid>*{background-color:#fefce8!important}
+#calendarGrid>:nth-child(7n){background-color:#93c5fd!important}
+#calendarGrid>:nth-child(7n+1),#calendarGrid>:has(.holiday-text){background-color:#f9a8d4!important}
+html:not(.dark) #calendarGrid>:nth-child(7n) *,html:not(.dark) #calendarGrid>:nth-child(7n+1) *,html:not(.dark) #calendarGrid>:has(.holiday-text) *{color:#0f172a!important}
+.dark #calendarGrid>*{background-color:#2b2a1f!important}
+.dark #calendarGrid>:nth-child(7n){background-color:#1d4ed8!important}
+.dark #calendarGrid>:nth-child(7n+1),.dark #calendarGrid>:has(.holiday-text){background-color:#be185d!important}
+#clockRow{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+#clockRow>#heroClockCard{flex:1;min-width:0}
+#nowWx{display:none!important}
+#clockRow .hero-clock-digits{font-size:clamp(3rem,12vw,9rem)!important}
+#nowWx{flex:none;width:clamp(64px,16vw,120px);font-size:clamp(2rem,7vw,4rem);line-height:1.2;text-align:center}
+#nowWx small{display:block;font-size:.75rem;font-weight:700}
+#settingsMenu,#settingsMenu *{font-size:.9rem!important;line-height:1.45!important}
+#memoModal>div{max-height:calc(100dvh - 24px);overflow-y:auto}
+#agent{margin:12px 0;padding:12px;border-radius:18px;border:1px solid #c4b5fd;background:#f5f3ff;color:#2e1065;display:grid;gap:8px}
+#agent>div{display:flex;flex-wrap:wrap;gap:8px}
+#agent select,#agent button,#agent textarea{min-height:42px;padding:6px 12px;border-radius:14px;border:1px solid #c4b5fd;background:#fff;color:#2e1065;font-weight:700}
+#agent textarea{width:100%;font-weight:500}
+#au{display:grid;gap:6px}#au input{min-height:42px;padding:6px 12px;border-radius:14px;border:1px solid #c4b5fd;background:#fff;color:#2e1065;min-width:0}#au p{font-size:.85rem;overflow-wrap:anywhere}#agent #ax{background:#dcfce7;color:#14532d}#agent #ar{background:#7c3aed;color:#fff}#agent #aq{background:#fef3c7;color:#451a03}
+#fullscreenBtn{display:none!important}div:has(>#toolToggle){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;flex:none}
+#toolToggle,#settingsBtn,#themeToggleBtn{width:44px;height:44px;min-width:44px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;flex:none;border-radius:16px}
+#settingsBtn span{display:none}
+body.showdash #dash{display:flex;flex-direction:column;gap:8px;font-size:.9rem}
+.cb{position:absolute;top:2px;right:5px;font-size:.6rem;line-height:1;color:#1d4ed8;font-weight:800;pointer-events:none}.dark .cb{color:#93c5fd}
+.toast{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;max-width:26rem;margin:0 auto;z-index:2000;padding:14px 16px;border-radius:16px;background:#1d4ed8;color:#fff;font-weight:800;box-shadow:0 12px 28px #0006}
+#dash #dW{font-size:.85rem;flex-wrap:wrap!important}#dash #dCL{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0}#dash #dCL .pi{margin:0;flex:none}
+#dash>.pc:has(#dSR){flex-wrap:wrap!important}#dash #dSR{width:100%}#dash #dSR .pi{margin:4px 0}
+#calendarGrid>*{min-height:clamp(50px,8vh,72px)!important;padding:3px 2px!important;gap:0!important}
+#calendarGrid{gap:3px!important}
+#appContainer>header{position:fixed!important;top:0;left:0;right:0;z-index:900;max-width:48rem;margin:0 auto!important;padding-top:max(8px,env(safe-area-inset-top))!important;border-radius:0 0 22px 22px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);box-shadow:0 10px 28px #0f172a40;transform:translateY(-135%);transition:transform .3s ease}
+#appContainer>header.peek{transform:none}
+.dark #appContainer>header{background:rgba(15,23,42,.94)}
+#dash #plan{margin:0}
+#dash>.pc:not(#plan){display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:8px 12px;border-radius:16px;overflow-x:auto}
+#dash>#dB{font-size:.9rem;font-weight:700;flex-wrap:wrap!important;border-left-width:5px}
+#dash>.pc>b{white-space:nowrap;flex:none}
+#dash form{margin:0;flex:1;min-width:0}
+#dash #dHF{flex:none;width:150px}
+#dash #dH{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto}
+#dash #dH .pi{width:auto!important;flex:none;margin:0;padding:6px 10px;white-space:nowrap;gap:6px}
+#dash #dT{font-size:1.5rem;margin:0;flex:none}
+#dash .tb{flex:none;flex-wrap:nowrap}
+#dash .tb button,#dash form button,#dash form input{min-height:38px;padding:4px 10px}
+#dash p{margin:0;font-size:.75rem;flex:none}#dash p:empty{display:none}
+#dash>.pc:has(#dM){flex-wrap:wrap}#dash #dM{width:100%}
+#dash{margin:12px;display:none;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}#dash #dB{grid-column:1/-1}
+#dash form{display:flex;gap:6px;margin-top:8px}#dash input{flex:1;min-width:0;min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid #94a3b8;background:#fff;color:#0f172a;font-weight:700}
+#dash button{min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid #94a3b8;background:#fff;color:#0f172a;font-weight:700}#dash .go{background:#1d4ed8;color:#fff}
+#dash .pi{justify-content:space-between;text-align:left}#dash p{font-size:.85rem;opacity:.8;margin-top:6px}
+#dT{font-size:3rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}#dash .tb{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#bT{width:100%;margin-top:6px;border-radius:12px;padding:8px;border:1px solid #8886}
+#plan{margin:12px 0;display:grid;gap:10px}
+.pc{padding:14px;border-radius:20px;background:linear-gradient(160deg,#fff,#eef2ff);color:#0f172a;box-shadow:inset 0 1px 0 #fff,0 4px 0 #c7d2fe,0 14px 24px -12px #0f172a55}
+.dark .pc{background:linear-gradient(160deg,#1e293b,#0f172a);color:#f8fafc;box-shadow:0 4px 0 #020617,0 14px 24px -12px #000}
+.pc.hi{border-left:8px solid var(--c,#2563eb);font-size:1.1rem;font-weight:800}
+.pt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pt .pc{padding:10px;font-size:.75rem}.pt b{display:block;font-size:1.05rem}
+#pf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#pf input:first-child{grid-column:1/-1}
+#plan input,#plan select,#plan button{min-height:42px;padding:6px 10px;border-radius:12px;border:1px solid #94a3b8;background:#fff;color:#0f172a;font-weight:700;min-width:0}
+#plan .go{background:#1d4ed8;color:#fff}
+.pi{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;border-radius:12px;border-left:6px solid #2563eb;background:#64748b14}
+.pi span{flex:1;overflow-wrap:anywhere}.pi.p1{border-color:#dc2626}.pi.p3{border-color:#059669}.pi.done span{text-decoration:line-through;opacity:.55}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 50% 0,var(--m,transparent),transparent 70%)}
+body[data-state=urgent]{--m:#f8717188;--c:#dc2626}body[data-state=rain]{--m:#38bdf888;--c:#0284c7}body[data-state=holiday]{--m:#fb718588;--c:#e11d48}body[data-state=done]{--m:#34d39988;--c:#059669}body[data-state=calm]{--m:#818cf866}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>
+(()=>{
+const box=document.createElement('div');box.id='plan';
+box.innerHTML=`<div class="pc hi" id="pNext"></div><div class="pt"><div class="pc">오늘 할 일<b id="p1"></b></div><div class="pc">다음 공휴일<b id="p2"></b></div><div class="pc">계획 달성<b id="p3"></b></div></div>
+<div class="pc"><b>🗓️ 실행 계획</b><form id="pf"><input id="pt" placeholder="할 일을 입력하세요" maxlength="80" required><input id="pd" type="date" required><select id="pp"><option value="1">중요</option><option value="2" selected>보통</option><option value="3">여유</option></select><button class="go">추가</button><button type="button" id="pm">메모 가져오기</button></form><div id="pl"></div></div>`;
+document.getElementById('settingsMenu').firstElementChild.after(box);
+const $=id=>document.getElementById(id);
+const key=d=>formatDateKey(d.getFullYear(),d.getMonth(),d.getDate());
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let plans=read('cal_plans')||[];let ed=null;const tmOf=p=>(p.t.match(/^(\d\d:\d\d)/)||[])[1]||'';const addR=(ds,r)=>{const[y,m,d]=ds.split('-').map(Number),x=new Date(y,m-1,d);r==='d'?x.setDate(x.getDate()+1):r==='w'?x.setDate(x.getDate()+7):x.setMonth(x.getMonth()+1);return iso(x)};$('pd').value=iso(new Date());
+const save=()=>{try{localStorage.setItem('cal_plans',JSON.stringify(plans))}catch(e){}render();window.__badge&&window.__badge()};
+function render(){
+const now=new Date(),t=iso(now),open=plans.filter(p=>!p.done).sort((a,b)=>(a.d+(tmOf(a)||'99:99')).localeCompare(b.d+(tmOf(b)||'99:99'))||a.p-b.p);
+const late=open.filter(p=>p.d<t),today=open.filter(p=>p.d===t),done=plans.filter(p=>p.done).length;
+let hol='없음',isHol=false;
+for(let i=0;i<120;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),n=getHolidayName(d.getFullYear(),d.getMonth(),d.getDate());if(n){if(!i){isHol=true;continue}hol=`${n} D-${i}`;break}}
+const rain=(weatherCache[key(now)]?.precipSum||0)>0;
+$('p1').textContent=today.length+'건';$('p2').textContent=hol;$('p3').textContent=plans.length?Math.round(done/plans.length*100)+'%':'-';
+const n=late[0]||today[0]||open[0];
+$('pNext').textContent=(late.length?`⚠️ 지난 계획 ${late.length}건 · 먼저: `:n?'▶ 다음 행동: ':'✅ 남은 계획이 없습니다. 새 할 일을 추가해 보세요.')+(n?n.t:'')+(rain?' · ☔ 우산을 챙기세요':'');
+const off=m=>m&&m.value==='';
+document.body.dataset.state=off(document.querySelector('[data-k=mood]'))?'':late.length||today.some(p=>p.p==1)?'urgent':rain?'rain':isHol?'holiday':plans.length&&!open.length?'done':'calm';
+$('pl').replaceChildren(...[...open,...plans.filter(p=>p.done)].map(p=>{const r=document.createElement('div');r.className=`pi p${p.p}${p.done?' done':''}`;const s=document.createElement('span');s.textContent=`${p.d.slice(5)} ${p.r?'🔁 ':''}${p.t}`;
+const a=document.createElement('button'),x=document.createElement('button');a.textContent=p.done?'↺':'✓';x.textContent='✕';a.ariaLabel='완료';x.ariaLabel='삭제';a.onclick=()=>{if(p.r&&!p.done)p.d=addR(p.d,p.r);else p.done=!p.done;save()};x.onclick=()=>{plans=plans.filter(q=>q!==p);save()};const e=document.createElement('button');e.textContent='✏️';e.ariaLabel='수정';e.onclick=()=>{ed=p;render()};
+if(ed===p){r.style.flexWrap='wrap';const ti=document.createElement('input'),di=document.createElement('input'),pi=document.createElement('select'),ok=document.createElement('button'),no=document.createElement('button');
+ti.value=p.t;ti.maxLength=80;ti.style.flex='1 1 100%';di.type='date';di.value=p.d;di.style.flex='1';pi.style.flex='1';
+[['1','중요'],['2','보통'],['3','여유']].forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;pi.append(o)});pi.value=String(p.p);
+ok.textContent='저장';ok.className='go';no.textContent='취소';
+ok.onclick=()=>{const v=ti.value.trim();if(v&&di.value){p.t=v;p.d=di.value;p.p=+pi.value}ed=null;save()};no.onclick=()=>{ed=null;render()};
+r.append(ti,di,pi,ok,no);return r}
+x.onclick=()=>{if(ed===p)ed=null;plans=plans.filter(q=>q!==p);save()};
+r.append(s,e,a,x);return r}))}
+$('pf').onsubmit=e=>{e.preventDefault();const v=$('pt').value.trim();if(v){plans.push({t:v,d:$('pd').value,p:+$('pp').value});$('pt').value='';save()}};
+$('pm').onclick=()=>{const memos=read('desktop_calendar_memos')||{},now=new Date();for(let i=0;i<31;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),v=(memos[key(d)]||'').trim(),day=iso(d);if(v&&!plans.some(p=>p.d===day&&p.t===v))plans.push({t:v,d:day,p:2})}save()};
+document.getElementById('settingsMenu').addEventListener('change',render);
+setInterval(()=>{if(!ed)render()},60000);render();
+{const g=document.createElement('div');g.id='agent';
+const opt=a=>a.map(v=>`<option>${v}</option>`).join('');
+g.innerHTML=`<b>✨ 이 메모로 비서 작업 실행</b><div><select id="aw" aria-label="비서">${opt(['🥒 피클', '🎨 뮤즈', '☄️ 코멧', '🧭 마누스', '✅ 태스크', '🎶 듀엣', '🔹 닷츠', '⚡ 그록봇', '🎓 똑똑박사', '✨ 에이닷'])}</select><select id="aj" aria-label="작업">${opt(['일정·시간표 짜기', '핵심 요약 & 할 일', '마음 다독임·글 다듬기', '마누스 실행 단계', '우선순위 정하기', '준비물 체크리스트', '메시지·문자 초안', '회의 안건 정리', '공부 계획 세우기', '건강·운동 루틴', '예산·지출 정리', '하루 회고', '아이디어 넓히기','오늘 종합 브리핑'])}</select></div><div><button type="button" id="ar">🚀 결과 생성</button><button type="button" id="ab">✍️ 프롬프트 복사</button><button type="button" id="aq">📌 에이전트 큐에 등록</button></div><textarea id="ao" rows="6" readonly hidden></textarea>`;
+const memo=document.getElementById('memoTextarea'),title=document.getElementById('modalDateTitle');memo.parentElement.after(g);
+const q=s=>g.querySelector(s),out=v=>{q('#ao').hidden=!v;q('#ao').value=v};
+const items=()=>memo.value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
+g.onclick=e=>{const id=e.target.id;if(!['ar','ab','aq'].includes(id))return;const l=items(),j=q('#aj').selectedIndex,who=q('#aw').value;
+if(!l.length&&j!==13){out('먼저 메모를 적어 주세요.');return}
+if(id==='ar'){const each=f=>l.map(f).join('\n'),all=each(t=>'• '+t);
+const T=[
+()=>each((t,i)=>`${String((9+i*2)%24).padStart(2,'0')}:00  ${t}`),
+()=>`핵심 ${l.length}건\n${all}\n\n할 일\n${each(t=>'□ '+t)}`,
+()=>`오늘도 애쓰셨어요.\n\n다듬은 글\n${each(t=>/[.!?]$/.test(t)?t:t+'.')}`,
+()=>each((t,i)=>`[목표 ${i+1}] ${t}\n 1) 결과물 정하기\n 2) 자료 모으기\n 3) 실행하기\n 4) 확인하기`),
+()=>each((t,i)=>`${i+1}순위  ${t}`)+'\n\n(적은 순서 기준입니다. 급한 일을 앞에 적어 주세요.)',
+()=>each(t=>`${t}\n □ 준비물\n □ 연락할 사람\n □ 장소·시간`),
+()=>`안녕하세요.\n아래 내용을 전해 드립니다.\n\n${all}\n\n확인 부탁드립니다. 감사합니다.`,
+()=>`회의 안건\n${each((t,i)=>`${i+1}. ${t} (10분)`)}\n\n결정 사항:\n담당·기한:`,
+()=>each(t=>`${t}\n - 25분 학습 + 5분 휴식 × 2\n - 핵심 3줄 정리\n - 다음 날 복습`),
+()=>`준비운동 5분\n${each(t=>'• '+t)}\n마무리 스트레칭 5분\n(몸이 불편하면 쉬세요.)`,
+()=>each(t=>`${t}  |  금액: ____원`)+'\n\n합계: ____원',
+()=>`한 일\n${all}\n\n잘한 점:\n아쉬운 점:\n내일 할 한 가지:`,
+()=>each(t=>`${t}\n - 더 작게 해 본다면?\n - 누구와 함께할까?\n - 반대로 해 본다면?`),
+()=>window.__brief()];
+out(`${who} · ${q('#aj').value}\n${title.textContent}\n\n${T[j]()}`)}
+if(id==='ab'){const p=`너는 ${who} 비서야. ${title.textContent}의 메모로 "${q('#aj').value}" 작업을 해 줘.\n메모:\n${l.join('\n')}\n\n[참고 데이터]\n${window.__ctx()}`;out(p);q('#ao').select();navigator.clipboard?.writeText(p).catch(()=>{})}
+if(id==='aq'){const m=title.textContent.match(/\d+/g),d=`${m[0]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;l.forEach(t=>{if(!plans.some(p=>p.d===d&&p.t===t))plans.push({t,d,p:2,q:1,a:who,j:q('#aj').value})});save();out('설정 메뉴의 실행 계획에 등록했습니다.')}};
+
+{const ax=document.createElement('button');ax.type='button';ax.id='ax';ax.textContent='▶️ 실행';q('#aq').after(ax);
+const um=document.createElement('div');um.id='au';um.innerHTML='<input id="aurl" placeholder="실행 주소 (앱 스킴 또는 웹 주소, {q}=요청문)"><button type="button" id="aus">주소 저장</button><p id="am"></p>';g.append(um);
+const DEF={'🧭 마누스':'https://manus.im/','⚡ 그록봇':'https://grok.com/?q={q}'};
+const cfg=()=>Object.assign({},DEF,read('cal_agent_urls')||{});
+const fill=()=>{q('#aurl').value=cfg()[q('#aw').value]||''};fill();q('#aw').addEventListener('change',fill);
+const say=v=>{q('#am').textContent=v};
+g.addEventListener('click',e=>{
+if(e.target.id==='aus'){const c=read('cal_agent_urls')||{};c[q('#aw').value]=q('#aurl').value.trim();try{localStorage.setItem('cal_agent_urls',JSON.stringify(c))}catch(x){}say('실행 주소를 저장했습니다.')}
+if(e.target.id!=='ax')return;
+const who=q('#aw').value,jobs=plans.filter(p=>p.q&&!p.done&&p.a===who);
+if(!jobs.length){say(`${who}의 큐에 등록된 요구사항이 없습니다. 먼저 '에이전트 큐에 등록'을 눌러 주세요.`);return}
+const text=`너는 ${who} 비서야. 아래 요청을 처리해 줘.\n`+jobs.map((p,i)=>`${i+1}. [${p.j}] ${p.d} ${p.t}`).join('\n');
+const url=cfg()[who];
+if(!url){say(`${who}의 실행 주소가 등록되어 있지 않습니다. 이 에이전트 앱이 설치되어 있다면 아래 칸에 앱 실행 주소(예: 앱이름://)를 입력하고 저장하세요. 설치 전이라면 앱스토어나 구글 플레이에서 '${who.slice(2)}'을 검색해 설치해 주세요. 요청문은 아래에 만들어 두었습니다.`);out(text);return}
+navigator.clipboard?.writeText(text).catch(()=>{});out(text);
+const full=url.replace('{q}',encodeURIComponent(text));
+if(/^https?:/i.test(url)){window.open(full,'_blank','noopener');say(`${who} 페이지를 열었습니다. 요청문이 복사되었으니 입력칸에 붙여넣으세요. (대기 ${jobs.length}건)`);return}
+let left=false;const on=()=>{if(document.hidden)left=true};document.addEventListener('visibilitychange',on);
+say(`${who} 앱을 여는 중입니다…`);location.href=full;
+setTimeout(()=>{document.removeEventListener('visibilitychange',on);say(left?`${who} 앱으로 이동했습니다. 요청문이 복사되었으니 붙여넣으세요. (대기 ${jobs.length}건)`:`${who} 앱이 설치되어 있지 않은 것 같습니다. 앱스토어나 구글 플레이에서 '${who.slice(2)}'을 설치한 뒤 다시 실행해 주세요. 앱 주소가 다르면 아래에서 수정할 수 있습니다.`)},2000)});
+}
+new MutationObserver(()=>out('')).observe(title,{childList:true,characterData:true,subtree:true})}
+{const c=document.getElementById('heroClockCard'),w=document.createElement('div'),b=document.createElement('button');
+w.id='clockRow';b.type='button';b.id='nowWx';c.before(w);w.append(c,b);
+const list=[['☀️','맑음'],['⛅','구름'],['☁️','흐림'],['🌧️','비'],['❄️','눈']];
+const show=()=>{const k=key(new Date()),n=weatherCache[k]?.code;let i;
+if(n!=null)i=n<=1?0:n==2?1:n<=48?2:(n>=71&&n<=77)||n==85||n==86?4:3;
+else{const m=read('cal_wx');i=m&&m.k===k?m.i:-1}
+b.innerHTML=i<0?'🌡️<small>날씨 선택</small>':`${list[i][0]}<small>${list[i][1]}${n==null?' (직접)':''}</small>`;
+b.onclick=n!=null?null:()=>{try{localStorage.setItem('cal_wx',JSON.stringify({k,i:(i+1)%list.length}))}catch(e){}show()}};
+show();setInterval(show,5000)}
+{const D=document.createElement('section');D.id='dash';
+D.innerHTML=`<div class="pc hi" id="dB"></div>
+<div class="pc"><b>⚡ 빠른 입력</b><form id="dF"><input id="dI" placeholder="예: 내일 오후 3시 치과 / 다음주 월요일 보고서 / 12월 31일 송년회" maxlength="80"><button class="go">추가</button></form><p id="dM"></p></div>
+<div class="pc"><b>🔥 오늘의 습관</b><div id="dH"></div><form id="dHF"><input id="dHI" placeholder="새 습관" maxlength="20"><button>추가</button></form></div>
+<div class="pc"><b>🍅 집중 타이머</b><div id="dT">25:00</div><div class="tb"><button type="button" id="tS" class="go">시작</button><button type="button" id="tR">초기화</button><button type="button" id="tM">25/5 전환</button></div><p id="dP"></p></div>`;
+document.getElementById('clockRow').after(D);D.prepend(document.getElementById('plan'));
+{const s=document.getElementById('settingsBtn'),t=document.createElement('button');t.type='button';t.id='toolToggle';t.title='도구 보이기/감추기';t.setAttribute('aria-label','도구 보이기/감추기');t.className=document.getElementById('themeToggleBtn').className;t.textContent='🛠️';t.style.fontSize='1.1rem';
+t.onclick=()=>{t.setAttribute('aria-pressed',document.body.classList.toggle('showdash'))};s.before(t);s.before(document.getElementById('themeToggleBtn'));
+const hd=document.querySelector('#appContainer>header');let tm,hv=false;
+const peek=()=>{hd.classList.add('peek');clearTimeout(tm);tm=setTimeout(()=>{if(!hv&&!hd.contains(document.activeElement))hd.classList.remove('peek')},2500)};
+['scroll','wheel','touchmove'].forEach(e=>document.addEventListener(e,peek,{capture:true,passive:true}));
+hd.addEventListener('mouseenter',()=>{hv=true});hd.addEventListener('mouseleave',()=>{hv=false;peek()});hd.addEventListener('click',peek)}
+const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),today=()=>iso(new Date());
+const W=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let hb=read('cal_habits')||{list:['물 마시기','운동','독서'],log:{}},fx=read('cal_focus')||{};
+const streak=n=>{const L=hb.log[n]||[];let d=new Date(),c=0;if(!L.includes(iso(d)))d.setDate(d.getDate()-1);while(L.includes(iso(d))){c++;d.setDate(d.getDate()-1)}return c};
+function build(){const t=today();$('dH').replaceChildren(...hb.list.map(n=>{const on=(hb.log[n]||[]).includes(t),b=document.createElement('button');b.type='button';b.className='pi'+(on?' done':'');b.style.width='100%';const s=document.createElement('span');s.textContent=(on?'✅ ':'⬜ ')+n;const k=document.createElement('b');k.textContent='🔥 '+streak(n)+'일';b.append(s,k);b.onclick=()=>{const L=hb.log[n]=hb.log[n]||[];const i=L.indexOf(t);i<0?L.push(t):L.splice(i,1);W('cal_habits',hb);build();tick()};return b}));}
+$('dHF').onsubmit=e=>{e.preventDefault();const v=$('dHI').value.trim();if(v&&!hb.list.includes(v)){hb.list.push(v);W('cal_habits',hb);$('dHI').value='';build();tick()}};
+function parse(s){const now=new Date();let d=new Date(now.getFullYear(),now.getMonth(),now.getDate()),r=s,hit=false;
+const cut=re=>{const m=r.match(re);if(m)r=r.replace(re,' ');return m};
+const rr=cut(/(매일|매주|매월)/);let m;
+if(m=cut(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/)){d=new Date(+m[1],m[2]-1,+m[3]);hit=true}
+else if(m=cut(/(\d{1,2})월\s*(\d{1,2})일?|(?<![\d\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/)){const mo=m[1]||m[3],dy=m[2]||m[4];d=new Date(now.getFullYear(),mo-1,+dy);if(d<new Date(now.getFullYear(),now.getMonth(),now.getDate()))d.setFullYear(d.getFullYear()+1);hit=true}
+else if(m=cut(/(다음\s*주|이번\s*주|담주)?\s*([월화수목금토일])요일/)){const w='일월화수목금토'.indexOf(m[2]),ix=(w+6)%7,cx=(d.getDay()+6)%7;let diff=m[1]?ix-cx+(/다음|담/.test(m[1])?7:0):(w-d.getDay()+7)%7;d.setDate(d.getDate()+diff);hit=true}
+else if(m=cut(/(오늘|내일|모레|글피)/)){d.setDate(d.getDate()+{오늘:0,내일:1,모레:2,글피:3}[m[1]]);hit=true}
+let tm='';if(m=cut(/(오전|오후|저녁|아침)?\s*(\d{1,2})\s*(?::|시)\s*(\d{1,2})?\s*분?/)){let hr=+m[2];if(/오후|저녁/.test(m[1]||'')&&hr<12)hr+=12;else if(!m[1]&&hr>=1&&hr<=6&&m[0].includes('시'))hr+=12;if(m[1]==='오전'&&hr===12)hr=0;tm=pad(hr)+':'+pad(+(m[3]||0))}
+const t=r.replace(/\s+/g,' ').trim();return{d:iso(d),t:(tm?tm+' ':'')+t,hit:hit||!!tm||!!rr,r:rr?{매일:'d',매주:'w',매월:'m'}[rr[1]]:undefined}}
+$('dF').onsubmit=e=>{e.preventDefault();const v=$('dI').value.trim();if(!v)return;const p=parse(v);if(!p.t){$('dM').textContent='할 일 내용을 함께 적어 주세요.';return}
+const np={t:p.t,d:p.d,p:/중요|급|!/.test(v)?1:2,r:p.r},cf=tmOf(np)&&plans.some(q=>!q.done&&q.d===np.d&&tmOf(q)===tmOf(np));plans.push(np);save();$('dI').value='';$('dM').textContent=`✔ ${p.d} · ${p.t} 추가됨${p.r?' · 🔁 반복':''}${p.hit?'':' (날짜가 없어 오늘로 등록)'}${cf?' · ⚠️ 같은 시간에 다른 일정이 있습니다':''}`;tick()};
+let mode=25,end=0,left=25*60,run=false;
+const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.6)}catch(e){}navigator.vibrate?.(300)};
+function tick(){const t=today(),open=plans.filter(p=>!p.done&&p.d===t).length,hd=hb.list.filter(n=>(hb.log[n]||[]).includes(t)).length,f=fx[t]||0,hr=new Date().getHours();
+const best=Math.max(0,...hb.list.map(streak));
+$('dB').textContent=`${hr<6?'🌙 늦은 밤이에요':hr<12?'☀️ 좋은 아침이에요':hr<18?'🌤️ 좋은 오후예요':'🌆 좋은 저녁이에요'} · 할 일 ${open}건 · 습관 ${hd}/${hb.list.length}${best?` · 🔥 최고 ${best}일`:''} · 집중 ${f}회`+(hd===hb.list.length&&hb.list.length?' 🎉 오늘 습관 완료!':'');
+if(run){left=Math.max(0,Math.round((end-Date.now())/1000));if(!left){run=false;$('tS').textContent='시작';if(mode===25){fx[t]=(fx[t]||0)+1;W('cal_focus',fx);$('dP').textContent='🎉 집중 1회 완료! 5분 쉬세요.';mode=5}else{$('dP').textContent='☕ 휴식 끝! 다시 집중해 볼까요?';mode=25}left=mode*60;beep()}}
+$('dT').textContent=pad(Math.floor(left/60))+':'+pad(left%60)}
+$('tS').onclick=()=>{if(run){run=false;$('tS').textContent='계속'}else{end=Date.now()+left*1000;run=true;$('tS').textContent='일시정지';$('dP').textContent=mode===25?'집중하는 중입니다.':'쉬는 중입니다.'}tick()};
+$('tR').onclick=()=>{run=false;left=mode*60;$('tS').textContent='시작';tick()};
+$('tM').onclick=()=>{run=false;mode=mode===25?5:25;left=mode*60;$('tS').textContent='시작';$('dP').textContent=mode===25?'집중 모드':'휴식 모드';tick()};
+build();tick();setInterval(tick,1000);
+{const wd='일월화수목금토',key2=d=>iso(d);
+try{const sv=read('cal_wx_cache');if(sv)for(const k in sv)if(!weatherCache[k])weatherCache[k]=sv[k]}catch(e){}
+setInterval(()=>{const ks=Object.keys(weatherCache).sort().slice(-45),o={};ks.forEach(k=>o[k]=weatherCache[k]);if(ks.length)W('cal_wx_cache',o)},30000);
+const sun=(lat,lon,dt)=>{const N=Math.floor((Date.UTC(dt.getFullYear(),dt.getMonth(),dt.getDate())-Date.UTC(dt.getFullYear(),0,0))/864e5),g=2*Math.PI/365*(N-1),R=Math.PI/180,
+eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g)),
+dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g),
+c=Math.cos(90.833*R)/(Math.cos(lat*R)*Math.cos(dec))-Math.tan(lat*R)*Math.tan(dec);if(c<-1||c>1)return null;
+const ha=Math.acos(c)/R,base=Date.UTC(dt.getFullYear(),dt.getMonth(),dt.getDate());return[new Date(base+(720-4*(lon+ha)-eq)*6e4),new Date(base+(720-4*(lon-ha)-eq)*6e4)]};
+const fm=x=>x?x.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'-';
+const adv=()=>{const t=new Date(),w=weatherCache[key2(t)],s=sun(weatherLocation.lat,weatherLocation.lon,t)||[],o=[`🌅 ${fm(s[0])} · 🌇 ${fm(s[1])}`];
+if(w&&w.tempMax!=null){o.push(`🌡️ ${Math.round(w.tempMin)}°/${Math.round(w.tempMax)}°`);const mn=w.feelsMin??w.tempMin,mx=w.feelsMax??w.tempMax;
+o.push(mn<=0?'🧥 패딩·장갑':mn<=8?'🧥 두꺼운 외투':mn<=16?'🧶 가벼운 외투':mx>=28?'👕 시원한 옷·수분 보충':'👕 가벼운 옷차림');
+if((w.precipProb||0)>=50||(w.precipSum||0)>=1)o.push('☔ 우산');if((w.uvMax||0)>=6)o.push('🧴 자외선 차단');if((w.windMax||0)>=30)o.push('💨 바람 강함')}else o.push('날씨 데이터 없음');
+return o.join(' · ')};
+const todayOpen=()=>plans.filter(p=>!p.done&&p.d===today()).sort((a,b)=>(tmOf(a)||'99').localeCompare(tmOf(b)||'99'));
+window.__ctx=()=>`날짜: ${today()} (${wd[new Date().getDay()]})\n날씨: ${adv()}\n오늘 일정: ${todayOpen().map(p=>p.t).join(', ')||'없음'}\n습관 미완료: ${hb.list.filter(n=>!(hb.log[n]||[]).includes(today())).join(', ')||'없음'}`;
+window.__brief=()=>{const t=new Date(),L=todayOpen(),timed=L.filter(tmOf),free=[];let cur=9*60;
+timed.forEach(p=>{const[a,b]=tmOf(p).split(':').map(Number),s=a*60+b;if(s-cur>=60)free.push([cur,s]);cur=Math.max(cur,s+60)});if(21*60-cur>=60)free.push([cur,21*60]);
+const f=m=>pad(Math.floor(m/60))+':'+pad(m%60),todo=hb.list.filter(n=>!(hb.log[n]||[]).includes(today()));
+return `📅 ${t.getMonth()+1}월 ${t.getDate()}일 ${wd[t.getDay()]}요일 종합 브리핑\n\n🌤️ ${adv()}\n\n🗓️ 일정\n${L.map(p=>'• '+p.t+(p.p===1?' ⭐':'')).join('\n')||'• 등록된 일정 없음'}\n\n⏳ 비는 시간(60분 이상)\n${free.map(([a,b])=>`• ${f(a)}~${f(b)}`).join('\n')||'• 없음'}\n\n🔥 오늘 남은 습관\n${todo.map(n=>'• '+n).join('\n')||'• 모두 완료 🎉'}\n\n🍅 추천: 가장 중요한 일을 비는 시간 첫 구간에 집중 타이머 1회로 시작해 보세요.`};
+const mk=(id,html)=>{const c=document.createElement('div');c.className='pc';c.id=id;c.innerHTML=html;return c};
+const cW=mk('dW','');D.querySelector('#dB').after(cW);
+const zones=[['서울','Asia/Seoul'],['도쿄','Asia/Tokyo'],['뉴욕','America/New_York'],['런던','Europe/London'],['시드니','Australia/Sydney']];
+const cC=mk('dC','<b>🌍 세계 시계</b><div id="dCL"></div>'),cS=mk('dS','<b>🔎 검색</b><form id="dSF"><input id="dSI" placeholder="일정·메모 검색" maxlength="30"></form><div id="dSR"></div>'),cN=mk('dN','<b>🔔 알림</b><button type="button" id="nB">알림 허용</button><p id="nM"></p>');
+D.append(cC,cS,cN);
+const fz=z=>new Intl.DateTimeFormat('ko-KR',{timeZone:z,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+const upd=()=>{cW.textContent=adv();$('dCL').replaceChildren(...zones.map(([n,z])=>{const s=document.createElement('span');s.className='pi';s.style.whiteSpace='nowrap';s.textContent=`${n} ${fz(z)}`;return s}))};
+upd();setInterval(upd,20000);
+$('dSF').onsubmit=e=>e.preventDefault();
+$('dSI').oninput=()=>{const v=$('dSI').value.trim().toLowerCase(),R=$('dSR');if(!v){R.replaceChildren();return}
+const memos=getMemos(),res=[];plans.forEach(p=>{if(p.t.toLowerCase().includes(v))res.push(`${p.d} ${p.done?'✅':'📌'} ${p.t}`)});
+Object.keys(memos).forEach(k=>{if(String(memos[k]).toLowerCase().includes(v))res.push(`${k} ✎ ${String(memos[k]).slice(0,40)}`)});
+R.replaceChildren(...(res.length?res.slice(0,8):['결과 없음']).map(t=>{const s=document.createElement('div');s.className='pi';s.textContent=t;return s}))};
+const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),8000)};
+const sent=new Set(),check=(now=new Date())=>{const t=iso(now),hm=pad(now.getHours())+':'+pad(now.getMinutes()),pre=new Date(now.getTime()+6e5),hp=pad(pre.getHours())+':'+pad(pre.getMinutes());
+plans.forEach(p=>{if(p.done||p.d!==t||!tmOf(p))return;const k=tmOf(p);[[hm,'⏰ 지금'],[hp,'⏳ 10분 후']].forEach(([x,l])=>{const id=t+p.t+l;if(k===x&&!sent.has(id)){sent.add(id);toast(`${l}: ${p.t}`);try{if(Notification.permission==='granted')new Notification(`${l}: ${p.t}`)}catch(e){}}})})};
+setInterval(()=>check(),20000);
+const nm=()=>{$('nM').textContent=typeof Notification==='undefined'?'이 브라우저는 시스템 알림을 지원하지 않습니다. 화면 알림만 표시됩니다.':Notification.permission==='granted'?'시스템 알림이 켜져 있습니다. 화면이 열려 있을 때 시각 정시와 10분 전에 알립니다.':'화면 알림은 항상 표시됩니다. 시스템 알림은 허용이 필요합니다.'};nm();
+$('nB').onclick=()=>{try{Notification.requestPermission().then(nm)}catch(e){nm()}};
+const WG_MAIN="const { app, BrowserWindow, Tray, Menu, screen, nativeImage } = require('electron');\nconst path = require('path'), fs = require('fs');\nif (!app.requestSingleInstanceLock()) { app.quit(); }\nconst cfgPath = path.join(app.getPath('userData'), 'widget.json');\nlet cfg = { w: 430, h: 780, top: false, x: null, y: null };\ntry { Object.assign(cfg, JSON.parse(fs.readFileSync(cfgPath, 'utf8'))); } catch (e) {}\nlet win, tray, quitting = false;\nconst save = () => { try { const b = win.getBounds(); Object.assign(cfg, { x: b.x, y: b.y, w: b.width, h: b.height }); fs.writeFileSync(cfgPath, JSON.stringify(cfg)); } catch (e) {} };\nconst bar = \"(function(){if(document.getElementById('wgBar'))return;var s=document.createElement('style');s.textContent='#wgBar{position:fixed;top:0;left:0;right:0;height:16px;z-index:99999;-webkit-app-region:drag;background:rgba(100,116,139,.25)}#wgX{position:absolute;right:4px;top:0;height:16px;width:22px;border:0;background:transparent;font-size:12px;line-height:16px;cursor:pointer;-webkit-app-region:no-drag;color:#334155}#appContainer>header{padding-top:22px!important}';document.head.appendChild(s);var d=document.createElement('div');d.id='wgBar';var b=document.createElement('button');b.id='wgX';b.textContent='\\\\u2715';b.title='\\\\ud2b8\\\\ub808\\\\uc774\\\\ub85c \\\\uc228\\\\uae30\\\\uae30';b.onclick=function(){window.close()};d.appendChild(b);document.body.appendChild(d)})()\";\napp.whenReady().then(() => {\n  const wa = screen.getPrimaryDisplay().workArea;\n  win = new BrowserWindow({\n    width: cfg.w, height: cfg.h,\n    x: cfg.x == null ? wa.x + wa.width - cfg.w - 16 : cfg.x,\n    y: cfg.y == null ? wa.y + 16 : cfg.y,\n    frame: false, skipTaskbar: true, resizable: true, show: false,\n    alwaysOnTop: !!cfg.top, backgroundColor: '#f1f5f9',\n    webPreferences: { contextIsolation: true }\n  });\n  win.loadFile(path.join(__dirname, 'app.html'));\n  win.once('ready-to-show', () => win.show());\n  win.webContents.on('did-finish-load', () => { win.webContents.executeJavaScript(bar).catch(() => {}); });\n  win.on('moved', save); win.on('resized', save);\n  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });\n  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')));\n  tray.setToolTip('\ub2ec\ub825 \uc704\uc82f');\n  const menu = () => Menu.buildFromTemplate([\n    { label: '\uc704\uc82f \ubcf4\uc774\uae30', click: () => { win.show(); win.focus(); } },\n    { label: '\ud56d\uc0c1 \uc704\uc5d0 \ud45c\uc2dc', type: 'checkbox', checked: !!cfg.top, click: (m) => { cfg.top = m.checked; win.setAlwaysOnTop(cfg.top); save(); } },\n    { label: '\uc708\ub3c4\uc6b0 \uc2dc\uc791 \uc2dc \uc790\ub3d9 \uc2e4\ud589', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },\n    { label: '\uc0c8\ub85c\uace0\uce68', click: () => win.reload() },\n    { type: 'separator' },\n    { label: '\uc885\ub8cc', click: () => { quitting = true; app.quit(); } }\n  ]);\n  tray.setContextMenu(menu());\n  tray.on('click', () => { win.isVisible() ? win.hide() : win.show(); });\n});\napp.on('second-instance', () => { if (win) { win.show(); win.focus(); } });\napp.on('before-quit', () => { quitting = true; });\n",WG_PKG="{\n  \"name\": \"calendar-widget\",\n  \"version\": \"1.0.0\",\n  \"main\": \"main.js\",\n  \"private\": true\n}",WG_ICON="iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAL0lEQVR4nO3OIQEAAAgDMMqQjPiEgBg3E/Ornr2kEhAQEBAQEBAQEBAQEBAQSAceAvXIiAZ38xMAAAAASUVORK5CYII=",WG_HEAD="$ErrorActionPreference = 'Stop'\n$dir = Join-Path $env:LOCALAPPDATA 'CalendarWidget'\nWrite-Host '=== \ub2ec\ub825 \uc704\uc82f \uc124\uce58 ===' -ForegroundColor Cyan\nif (-not (Get-Command node -ErrorAction SilentlyContinue)) {\n  Write-Host 'Node.js\uac00 \ud544\uc694\ud569\ub2c8\ub2e4. \uc790\ub3d9 \uc124\uce58\ub97c \uc2dc\ub3c4\ud569\ub2c8\ub2e4...' -ForegroundColor Yellow\n  try { winget install -e --id OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements } catch {}\n  Write-Host 'Node.js \uc124\uce58\uac00 \ub05d\ub0ac\ub2e4\uba74 \uc774 \ucc3d\uc744 \ub2eb\uace0 \uc124\uce58 \ud30c\uc77c\uc744 \ub2e4\uc2dc \uc2e4\ud589\ud574 \uc8fc\uc138\uc694. (\uc124\uce58\ub418\uc9c0 \uc54a\uc558\ub2e4\uba74 https://nodejs.org \uc5d0\uc11c LTS \ubc84\uc804\uc744 \uc124\uce58\ud558\uc138\uc694.)' -ForegroundColor Yellow\n  return\n}\nNew-Item -ItemType Directory -Force -Path $dir | Out-Null\nfunction W($n, $t) { [IO.File]::WriteAllText((Join-Path $dir $n), $t, (New-Object Text.UTF8Encoding $false)) }\nfunction B($n, $b) { [IO.File]::WriteAllBytes((Join-Path $dir $n), [Convert]::FromBase64String(($b -replace '\\s', ''))) }\n",WG_TAIL="Set-Location $dir\nWrite-Host 'Electron\uc744 \ub0b4\ub824\ubc1b\ub294 \uc911\uc785\ub2c8\ub2e4(\ucc98\uc74c \ud55c \ubc88, \uc57d 100MB)...' -ForegroundColor Cyan\n& npm.cmd install electron@33 --no-audit --no-fund --silent\n$exe = Join-Path $dir 'node_modules\\electron\\dist\\electron.exe'\nif (-not (Test-Path $exe)) { Write-Host '\uc124\uce58\uc5d0 \uc2e4\ud328\ud588\uc2b5\ub2c8\ub2e4. \uc778\ud130\ub137 \uc5f0\uacb0\uc744 \ud655\uc778\ud558\uace0 \ub2e4\uc2dc \uc2e4\ud589\ud574 \uc8fc\uc138\uc694.' -ForegroundColor Red; return }\n$un = '@echo off' + \"`r`n\" + 'taskkill /f /im electron.exe >nul 2>nul' + \"`r`n\" + 'del \"%USERPROFILE%\\Desktop\\\ub2ec\ub825 \uc704\uc82f.lnk\" 2>nul' + \"`r`n\" + 'del \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\\ub2ec\ub825 \uc704\uc82f.lnk\" 2>nul' + \"`r`n\" + 'cd /d \"%TEMP%\"' + \"`r`n\" + 'rmdir /s /q \"' + $dir + '\"'\nW 'uninstall.cmd' $un\n$ws = New-Object -ComObject WScript.Shell\nforeach ($p in @([Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))) {\n  $s = $ws.CreateShortcut((Join-Path $p '\ub2ec\ub825 \uc704\uc82f.lnk'))\n  $s.TargetPath = $exe; $s.Arguments = '\"' + $dir + '\"'; $s.WorkingDirectory = $dir; $s.IconLocation = $exe; $s.Save()\n}\nStart-Process -FilePath $exe -ArgumentList ('\"' + $dir + '\"')\nWrite-Host '\uc124\uce58 \uc644\ub8cc! \ubc14\ud0d5\ud654\uba74\uc758 [\ub2ec\ub825 \uc704\uc82f] \uc544\uc774\ucf58\uc73c\ub85c \uc2e4\ud589\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4. \uc791\uc5c5 \ud45c\uc2dc\uc904 \ud2b8\ub808\uc774 \uc544\uc774\ucf58\uc5d0\uc11c \ud56d\uc0c1 \uc704/\uc790\ub3d9 \uc2e4\ud589\uc744 \uc124\uc815\ud558\uc138\uc694.' -ForegroundColor Green\nWrite-Host ('\uc81c\uac70: ' + (Join-Path $dir 'uninstall.cmd')) -ForegroundColor DarkGray\n";
+const makeBat=o=>{const q=s=>String(s).replace(/'/g,"''"),nl='\r\n',cut=s=>(s.match(/.{1,3000}/g)||[]).join('\n');
+const hs=(n,t)=>`W '${n}' @'\n${t}\n'@\n`;
+let app;if(o.mode==='embed'){const by=new TextEncoder().encode(o.html);let b='';by.forEach(c=>b+=String.fromCharCode(c));app=`B 'app.html' @'\n${cut(btoa(b))}\n'@\n`}
+else if(o.mode==='file')app=`Copy-Item -LiteralPath '${q(o.path)}' -Destination (Join-Path $dir 'app.html') -Force\n`;
+else app=`Invoke-WebRequest -UseBasicParsing -Uri '${q(o.url)}' -OutFile (Join-Path $dir 'app.html')\n`;
+const ps=WG_HEAD+hs('main.js',WG_MAIN)+hs('package.json',WG_PKG)+`B 'icon.png' '${WG_ICON}'\n`+app+WG_TAIL;
+const top=['@echo off','powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=Get-Content -Raw -Encoding UTF8 -LiteralPath \'%~f0\'; $i=$t.LastIndexOf(\'#PS\'+\'-BEGIN\'); Invoke-Expression $t.Substring($i+10)"','pause','exit /b','#PS'+'-BEGIN'].join(nl)+nl;
+return top+ps.replace(/\r?\n/g,nl)};
+{const sec=document.createElement('div');sec.className='xs';sec.innerHTML='PC 위젯 (바탕화면용)<button type="button" id="wgB">🖥️ PC 위젯 설치 파일 만들기</button><textarea id="wgT" rows="4" hidden readonly></textarea><p id="wgM"></p>';
+document.getElementById('settingsMenu').querySelector('#pcWidgetBtn').parentElement.before(sec);
+sec.querySelector('#wgB').onclick=()=>{const L=location,m=document.getElementById('wgM'),t=document.getElementById('wgT');let o;
+if(L.protocol==='file:'){let p=decodeURIComponent(L.pathname);if(/^\/[A-Za-z]:/.test(p))p=p.slice(1).replace(/\//g,'\\');o={mode:'file',path:p}}
+else if(/claude\.ai|claudeusercontent|anthropic/i.test(L.hostname)){m.textContent='Claude 안의 링크에서는 만들 수 없습니다. 저장해 둔 HTML 파일을 PC에서 직접 열어 다시 눌러 주세요. (제공된 CalendarWidget_Setup.bat를 바로 실행해도 됩니다.)';return}
+else o={mode:'url',url:L.href.split('#')[0]};
+const txt=makeBat(o);t.hidden=false;t.value=txt;let dl=false;
+try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/octet-stream'}));a.download='CalendarWidget_Setup.bat';document.body.append(a);a.click();a.remove();dl=true}catch(e){}
+m.textContent=dl?'CalendarWidget_Setup.bat 저장을 시작했습니다. 받은 파일을 더블클릭해 설치하세요. 저장되지 않으면 아래 글을 복사해 메모장에 붙여넣고 .bat로 저장하세요.':'아래 글을 복사해 메모장에 붙여넣고 CalendarWidget_Setup.bat로 저장한 뒤 더블클릭하세요.'}}
+window.__cal={check,sun,adv,parse,makeBat};
+const grid=document.getElementById('calendarGrid'),badge=()=>{const off=new Date(viewYear,viewMonth,1).getDay(),dim=new Date(viewYear,viewMonth+1,0).getDate(),memos=getMemos();
+[...grid.children].forEach((c,i)=>{c.querySelector('.cb')?.remove();const day=i-off+1;if(day<1||day>dim)return;
+const n=plans.filter(p=>!p.done&&p.d===iso(new Date(viewYear,viewMonth,day))).length,mm=memos[formatDateKey(viewYear,viewMonth,day)];if(!n&&!mm)return;
+const b=document.createElement('span');b.className='cb';b.textContent='●'.repeat(Math.min(n,3))+(mm?'✎':'');c.append(b)})};
+window.__badge=badge;new MutationObserver(badge).observe(grid,{childList:true});document.getElementById('memoModal').addEventListener('click',()=>setTimeout(badge,150));badge();
+setTimeout(()=>{const bE=document.getElementById('bE');if(!bE)return;const ib=document.createElement('button');ib.type='button';ib.textContent='캘린더(ICS) 내보내기';bE.after(ib);
+ib.onclick=()=>{const e=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n'),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Desktop Calendar//KO'];
+plans.filter(p=>!p.done).forEach((p,i)=>{const d=p.d.replace(/-/g,''),tm=tmOf(p);L.push('BEGIN:VEVENT',`UID:${i}-${d}@cal`,'DTSTAMP:'+d+'T000000',tm?`DTSTART:${d}T${tm.replace(':','')}00`:`DTSTART;VALUE=DATE:${d}`,'SUMMARY:'+e(p.t));if(p.r)L.push('RRULE:FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY'}[p.r]);L.push('END:VEVENT')});L.push('END:VCALENDAR');
+$('bT').value=L.join('\r\n');$('bT').select();navigator.clipboard?.writeText($('bT').value).catch(()=>{});$('bM').textContent='ICS 내용을 복사했습니다. .ics 파일로 저장해 다른 캘린더에서 가져오세요.'}},0)}
+
+const bk=document.createElement('div');bk.className='xs';bk.innerHTML='백업 · 복원<button type="button" id="bE">내보내기</button><textarea id="bT" rows="4" placeholder="내보낸 글을 보관하세요. 복원하려면 여기에 붙여넣고 가져오기를 누르세요."></textarea><button type="button" id="bI">가져오기</button><p id="bM"></p>';
+document.getElementById('settingsMenu').firstElementChild.after(bk);
+const K=['desktop_calendar_memos','cal_plans','cal_habits','cal_focus','cal_extra','cal_agent_urls'];
+$('bE').onclick=()=>{const o={};K.forEach(k=>{const v=localStorage.getItem(k);if(v)o[k]=v});$('bT').value=JSON.stringify(o);$('bT').select();navigator.clipboard?.writeText($('bT').value).catch(()=>{});$('bM').textContent='내보냈습니다. 복사해 보관하세요.'};
+$('bI').onclick=()=>{try{const o=JSON.parse($('bT').value);if(!K.some(k=>k in o))throw 0;K.forEach(k=>{if(typeof o[k]==='string')localStorage.setItem(k,o[k])});$('bM').textContent='복원했습니다. 새로고침합니다.';setTimeout(()=>location.reload(),800)}catch(e){$('bM').textContent='올바른 백업 내용이 아닙니다.'}}}
+
+})();
+</script>
+</body>
+</html>
